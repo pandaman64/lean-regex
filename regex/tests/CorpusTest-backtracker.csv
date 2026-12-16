@@ -39,15 +39,15 @@ bytes/word-boundary-ascii-100,unsupported,
 bytes/word-boundary-ascii-200,unsupported,
 crazy/nothing-empty,unsupported,
 crazy/nothing-something,unsupported,
-crazy/ranges,error,"expected '(?-u)\b(?:[0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])\b' to compile, but it did not: unexpected character: ?"
-crazy/ranges-not,error,"expected '(?-u)\b(?:[0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])\b' to compile, but it did not: unexpected character: ?"
+crazy/ranges,error,"expected '(?-u)\b(?:[0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])\b' to compile, but it did not: unexpected character '?'"
+crazy/ranges-not,error,"expected '(?-u)\b(?:[0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])\b' to compile, but it did not: unexpected character '?'"
 crazy/float1,ok,
 crazy/float2,ok,
 crazy/float3,ok,
 crazy/float4,ok,
 crazy/float5,ok,
-crazy/email,error,"expected '(?i-u)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,4}\b' to compile, but it did not: unexpected character: -"
-crazy/email-not,error,"expected '(?i-u)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,4}\b' to compile, but it did not: unexpected character: -"
+crazy/email,error,"expected '(?i-u)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,4}\b' to compile, but it did not: unexpected character '-'"
+crazy/email-not,error,"expected '(?i-u)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,4}\b' to compile, but it did not: unexpected character '-'"
 crazy/email-big,ok,
 crazy/date1,unsupported,
 crazy/date2,unsupported,
@@ -60,12 +60,17 @@ crazy/start-end-empty-rep,ok,
 crazy/start-end-empty-rep-rev,ok,
 crazy/neg-class-letter,ok,
 crazy/neg-class-letter-comma,ok,
-crazy/neg-class-letter-space,error,"expected '[^a[:space:]]' to compile, but it did not: unsupported character class"
+crazy/neg-class-letter-space,error,"expected '[^a[:space:]]' to compile, but it did not: unsupported character class
+  hint: POSIX classes such as '[:alpha:]' are not supported: use '\w', '\d' or an explicit range"
 crazy/neg-class-comma,ok,
-crazy/neg-class-space,error,"expected '[^[:space:]]' to compile, but it did not: unsupported character class"
-crazy/neg-class-space-comma,error,"expected '[^,[:space:]]' to compile, but it did not: unsupported character class"
-crazy/neg-class-comma-space,error,"expected '[^[:space:],]' to compile, but it did not: unsupported character class"
-crazy/neg-class-ascii,error,"expected '[^[:alpha:]Z]' to compile, but it did not: unsupported character class"
+crazy/neg-class-space,error,"expected '[^[:space:]]' to compile, but it did not: unsupported character class
+  hint: POSIX classes such as '[:alpha:]' are not supported: use '\w', '\d' or an explicit range"
+crazy/neg-class-space-comma,error,"expected '[^,[:space:]]' to compile, but it did not: unsupported character class
+  hint: POSIX classes such as '[:alpha:]' are not supported: use '\w', '\d' or an explicit range"
+crazy/neg-class-comma-space,error,"expected '[^[:space:],]' to compile, but it did not: unsupported character class
+  hint: POSIX classes such as '[:alpha:]' are not supported: use '\w', '\d' or an explicit range"
+crazy/neg-class-ascii,error,"expected '[^[:alpha:]Z]' to compile, but it did not: unsupported character class
+  hint: POSIX classes such as '[:alpha:]' are not supported: use '\w', '\d' or an explicit range"
 crazy/lazy-many-many,ok,
 crazy/lazy-many-optional,ok,
 crazy/lazy-one-many-many,ok,
@@ -89,20 +94,20 @@ crazy/empty8,ok,
 crazy/empty9,ok,
 crazy/empty10,ok,
 crazy/empty11,error,"expected #[{ id := 0, spans := #[some { start := 0, end := 0 }] }, { id := 0, spans := #[some { start := 1, end := 2 }] }, { id := 0, spans := #[some { start := 3, end := 3 }] }], got #[#[(some (0, 0))], #[(some (1, 2))], #[(some (2, 2))], #[(some (3, 3))]]"
-crlf/basic,error,"expected '(?mR)^[a-z]+$' to compile, but it did not: unexpected character: ?"
-crlf/start-end-non-empty,error,"expected '(?mR)^$' to compile, but it did not: unexpected character: ?"
-crlf/start-end-empty,error,"expected '(?mR)^$' to compile, but it did not: unexpected character: ?"
-crlf/start-end-before-after,error,"expected '(?mR)^$' to compile, but it did not: unexpected character: ?"
-crlf/start-no-split,error,"expected '(?mR)^' to compile, but it did not: unexpected character: ?"
-crlf/start-no-split-adjacent,error,"expected '(?mR)^' to compile, but it did not: unexpected character: ?"
-crlf/start-no-split-adjacent-cr,error,"expected '(?mR)^' to compile, but it did not: unexpected character: ?"
-crlf/start-no-split-adjacent-lf,error,"expected '(?mR)^' to compile, but it did not: unexpected character: ?"
-crlf/end-no-split,error,"expected '(?mR)$' to compile, but it did not: unexpected character: ?"
-crlf/end-no-split-adjacent,error,"expected '(?mR)$' to compile, but it did not: unexpected character: ?"
-crlf/end-no-split-adjacent-cr,error,"expected '(?mR)$' to compile, but it did not: unexpected character: ?"
-crlf/end-no-split-adjacent-lf,error,"expected '(?mR)$' to compile, but it did not: unexpected character: ?"
-crlf/dot-no-crlf,error,"expected '(?R).' to compile, but it did not: unexpected character: ?"
-crlf/onepass-wrong-crlf-with-capture,error,"expected '(?Rm:().$)' to compile, but it did not: unexpected character: ?"
+crlf/basic,error,"expected '(?mR)^[a-z]+$' to compile, but it did not: unexpected character '?'"
+crlf/start-end-non-empty,error,"expected '(?mR)^$' to compile, but it did not: unexpected character '?'"
+crlf/start-end-empty,error,"expected '(?mR)^$' to compile, but it did not: unexpected character '?'"
+crlf/start-end-before-after,error,"expected '(?mR)^$' to compile, but it did not: unexpected character '?'"
+crlf/start-no-split,error,"expected '(?mR)^' to compile, but it did not: unexpected character '?'"
+crlf/start-no-split-adjacent,error,"expected '(?mR)^' to compile, but it did not: unexpected character '?'"
+crlf/start-no-split-adjacent-cr,error,"expected '(?mR)^' to compile, but it did not: unexpected character '?'"
+crlf/start-no-split-adjacent-lf,error,"expected '(?mR)^' to compile, but it did not: unexpected character '?'"
+crlf/end-no-split,error,"expected '(?mR)$' to compile, but it did not: unexpected character '?'"
+crlf/end-no-split-adjacent,error,"expected '(?mR)$' to compile, but it did not: unexpected character '?'"
+crlf/end-no-split-adjacent-cr,error,"expected '(?mR)$' to compile, but it did not: unexpected character '?'"
+crlf/end-no-split-adjacent-lf,error,"expected '(?mR)$' to compile, but it did not: unexpected character '?'"
+crlf/dot-no-crlf,error,"expected '(?R).' to compile, but it did not: unexpected character '?'"
+crlf/onepass-wrong-crlf-with-capture,error,"expected '(?Rm:().$)' to compile, but it did not: unexpected character '?'"
 crlf/onepass-wrong-crlf-anchored,unsupported,
 earliest/no-greedy-100,unsupported,
 earliest/no-greedy-200,unsupported,
@@ -131,17 +136,18 @@ empty/520,ok,
 empty/600,ok,
 empty/610,ok,
 expensive/regression-many-repeat-no-stack-overflow,ok,
-expensive/backtrack-blow-visited-capacity,error,"expected '\pL{50}' to compile, but it did not: unexpected escaped character: p"
+expensive/backtrack-blow-visited-capacity,error,"expected '\pL{50}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
 flags/1,ok,
 flags/2,ok,
 flags/3,ok,
-flags/4,error,"expected '(?is)a.' to compile, but it did not: unexpected character: s"
-flags/5,error,"expected '(?is)a.(?-is)a.' to compile, but it did not: unexpected character: s"
-flags/6,error,"expected '(?is)a.(?-is)a.' to compile, but it did not: unexpected character: s"
-flags/7,error,"expected '(?is)a.(?-is:a.)?' to compile, but it did not: unexpected character: s"
-flags/8,error,"expected '(?U)a+' to compile, but it did not: unexpected character: ?"
-flags/9,error,"expected '(?U)a+?' to compile, but it did not: unexpected character: ?"
-flags/10,error,"expected '(?U)(?-U)a+' to compile, but it did not: unexpected character: ?"
+flags/4,error,"expected '(?is)a.' to compile, but it did not: unexpected character 's'"
+flags/5,error,"expected '(?is)a.(?-is)a.' to compile, but it did not: unexpected character 's'"
+flags/6,error,"expected '(?is)a.(?-is)a.' to compile, but it did not: unexpected character 's'"
+flags/7,error,"expected '(?is)a.(?-is:a.)?' to compile, but it did not: unexpected character 's'"
+flags/8,error,"expected '(?U)a+' to compile, but it did not: unexpected character '?'"
+flags/9,error,"expected '(?U)a+?' to compile, but it did not: unexpected character '?'"
+flags/10,error,"expected '(?U)(?-U)a+' to compile, but it did not: unexpected character '?'"
 flags/11,unsupported,
 iter/1,ok,
 iter/2,ok,
@@ -182,7 +188,7 @@ misc/ascii-literal,ok,
 misc/ascii-literal-not,ok,
 misc/ascii-literal-anchored,unsupported,
 misc/ascii-literal-anchored-not,unsupported,
-misc/anchor-start-end-line,error,"expected '(?m)^bar$' to compile, but it did not: unexpected character: ?"
+misc/anchor-start-end-line,error,"expected '(?m)^bar$' to compile, but it did not: unexpected character '?'"
 misc/prefix-literal-match,ok,
 misc/prefix-literal-match-ascii,unsupported,
 misc/prefix-literal-no-match,ok,
@@ -194,143 +200,143 @@ misc/suffix-300,ok,
 misc/suffix-400,ok,
 misc/suffix-500,ok,
 misc/suffix-600,ok,
-multiline/basic1,error,"expected '(?m)^[a-z]+$' to compile, but it did not: unexpected character: ?"
-multiline/basic1-crlf,error,"expected '(?Rm)^[a-z]+$' to compile, but it did not: unexpected character: ?"
-multiline/basic1-crlf-cr,error,"expected '(?Rm)^[a-z]+$' to compile, but it did not: unexpected character: ?"
-multiline/basic2,error,"expected '(?m)^$' to compile, but it did not: unexpected character: ?"
-multiline/basic2-crlf,error,"expected '(?Rm)^$' to compile, but it did not: unexpected character: ?"
-multiline/basic2-crlf-cr,error,"expected '(?Rm)^$' to compile, but it did not: unexpected character: ?"
-multiline/basic3,error,"expected '(?m)^' to compile, but it did not: unexpected character: ?"
-multiline/basic3-crlf,error,"expected '(?Rm)^' to compile, but it did not: unexpected character: ?"
-multiline/basic3-crlf-cr,error,"expected '(?Rm)^' to compile, but it did not: unexpected character: ?"
-multiline/basic4,error,"expected '(?m)$' to compile, but it did not: unexpected character: ?"
-multiline/basic4-crlf,error,"expected '(?Rm)$' to compile, but it did not: unexpected character: ?"
-multiline/basic4-crlf-cr,error,"expected '(?Rm)$' to compile, but it did not: unexpected character: ?"
-multiline/basic5,error,"expected '(?m)^[a-z]' to compile, but it did not: unexpected character: ?"
-multiline/basic5-crlf,error,"expected '(?Rm)^[a-z]' to compile, but it did not: unexpected character: ?"
-multiline/basic5-crlf-cr,error,"expected '(?Rm)^[a-z]' to compile, but it did not: unexpected character: ?"
-multiline/basic6,error,"expected '(?m)[a-z]^' to compile, but it did not: unexpected character: ?"
-multiline/basic6-crlf,error,"expected '(?Rm)[a-z]^' to compile, but it did not: unexpected character: ?"
-multiline/basic6-crlf-cr,error,"expected '(?Rm)[a-z]^' to compile, but it did not: unexpected character: ?"
-multiline/basic7,error,"expected '(?m)[a-z]$' to compile, but it did not: unexpected character: ?"
-multiline/basic7-crlf,error,"expected '(?Rm)[a-z]$' to compile, but it did not: unexpected character: ?"
-multiline/basic7-crlf-cr,error,"expected '(?Rm)[a-z]$' to compile, but it did not: unexpected character: ?"
-multiline/basic8,error,"expected '(?m)$[a-z]' to compile, but it did not: unexpected character: ?"
-multiline/basic8-crlf,error,"expected '(?Rm)$[a-z]' to compile, but it did not: unexpected character: ?"
-multiline/basic8-crlf-cr,error,"expected '(?Rm)$[a-z]' to compile, but it did not: unexpected character: ?"
-multiline/basic9,error,"expected '(?m)^$' to compile, but it did not: unexpected character: ?"
-multiline/basic9-crlf,error,"expected '(?Rm)^$' to compile, but it did not: unexpected character: ?"
-multiline/repeat1,error,"expected '(?m)(?:^$)*' to compile, but it did not: unexpected character: ?"
-multiline/repeat1-crlf,error,"expected '(?Rm)(?:^$)*' to compile, but it did not: unexpected character: ?"
-multiline/repeat1-crlf-cr,error,"expected '(?Rm)(?:^$)*' to compile, but it did not: unexpected character: ?"
+multiline/basic1,error,"expected '(?m)^[a-z]+$' to compile, but it did not: unexpected character '?'"
+multiline/basic1-crlf,error,"expected '(?Rm)^[a-z]+$' to compile, but it did not: unexpected character '?'"
+multiline/basic1-crlf-cr,error,"expected '(?Rm)^[a-z]+$' to compile, but it did not: unexpected character '?'"
+multiline/basic2,error,"expected '(?m)^$' to compile, but it did not: unexpected character '?'"
+multiline/basic2-crlf,error,"expected '(?Rm)^$' to compile, but it did not: unexpected character '?'"
+multiline/basic2-crlf-cr,error,"expected '(?Rm)^$' to compile, but it did not: unexpected character '?'"
+multiline/basic3,error,"expected '(?m)^' to compile, but it did not: unexpected character '?'"
+multiline/basic3-crlf,error,"expected '(?Rm)^' to compile, but it did not: unexpected character '?'"
+multiline/basic3-crlf-cr,error,"expected '(?Rm)^' to compile, but it did not: unexpected character '?'"
+multiline/basic4,error,"expected '(?m)$' to compile, but it did not: unexpected character '?'"
+multiline/basic4-crlf,error,"expected '(?Rm)$' to compile, but it did not: unexpected character '?'"
+multiline/basic4-crlf-cr,error,"expected '(?Rm)$' to compile, but it did not: unexpected character '?'"
+multiline/basic5,error,"expected '(?m)^[a-z]' to compile, but it did not: unexpected character '?'"
+multiline/basic5-crlf,error,"expected '(?Rm)^[a-z]' to compile, but it did not: unexpected character '?'"
+multiline/basic5-crlf-cr,error,"expected '(?Rm)^[a-z]' to compile, but it did not: unexpected character '?'"
+multiline/basic6,error,"expected '(?m)[a-z]^' to compile, but it did not: unexpected character '?'"
+multiline/basic6-crlf,error,"expected '(?Rm)[a-z]^' to compile, but it did not: unexpected character '?'"
+multiline/basic6-crlf-cr,error,"expected '(?Rm)[a-z]^' to compile, but it did not: unexpected character '?'"
+multiline/basic7,error,"expected '(?m)[a-z]$' to compile, but it did not: unexpected character '?'"
+multiline/basic7-crlf,error,"expected '(?Rm)[a-z]$' to compile, but it did not: unexpected character '?'"
+multiline/basic7-crlf-cr,error,"expected '(?Rm)[a-z]$' to compile, but it did not: unexpected character '?'"
+multiline/basic8,error,"expected '(?m)$[a-z]' to compile, but it did not: unexpected character '?'"
+multiline/basic8-crlf,error,"expected '(?Rm)$[a-z]' to compile, but it did not: unexpected character '?'"
+multiline/basic8-crlf-cr,error,"expected '(?Rm)$[a-z]' to compile, but it did not: unexpected character '?'"
+multiline/basic9,error,"expected '(?m)^$' to compile, but it did not: unexpected character '?'"
+multiline/basic9-crlf,error,"expected '(?Rm)^$' to compile, but it did not: unexpected character '?'"
+multiline/repeat1,error,"expected '(?m)(?:^$)*' to compile, but it did not: unexpected character '?'"
+multiline/repeat1-crlf,error,"expected '(?Rm)(?:^$)*' to compile, but it did not: unexpected character '?'"
+multiline/repeat1-crlf-cr,error,"expected '(?Rm)(?:^$)*' to compile, but it did not: unexpected character '?'"
 multiline/repeat1-no-multi,ok,
-multiline/repeat1-no-multi-crlf,error,"expected '(?R)(?:^$)*' to compile, but it did not: unexpected character: ?"
-multiline/repeat1-no-multi-crlf-cr,error,"expected '(?R)(?:^$)*' to compile, but it did not: unexpected character: ?"
-multiline/repeat2,error,"expected '(?m)(?:^|a)+' to compile, but it did not: unexpected character: ?"
-multiline/repeat2-crlf,error,"expected '(?Rm)(?:^|a)+' to compile, but it did not: unexpected character: ?"
-multiline/repeat2-crlf-cr,error,"expected '(?Rm)(?:^|a)+' to compile, but it did not: unexpected character: ?"
+multiline/repeat1-no-multi-crlf,error,"expected '(?R)(?:^$)*' to compile, but it did not: unexpected character '?'"
+multiline/repeat1-no-multi-crlf-cr,error,"expected '(?R)(?:^$)*' to compile, but it did not: unexpected character '?'"
+multiline/repeat2,error,"expected '(?m)(?:^|a)+' to compile, but it did not: unexpected character '?'"
+multiline/repeat2-crlf,error,"expected '(?Rm)(?:^|a)+' to compile, but it did not: unexpected character '?'"
+multiline/repeat2-crlf-cr,error,"expected '(?Rm)(?:^|a)+' to compile, but it did not: unexpected character '?'"
 multiline/repeat2-no-multi,ok,
-multiline/repeat2-no-multi-crlf,error,"expected '(?R)(?:^|a)+' to compile, but it did not: unexpected character: ?"
-multiline/repeat2-no-multi-crlf-cr,error,"expected '(?R)(?:^|a)+' to compile, but it did not: unexpected character: ?"
-multiline/repeat3,error,"expected '(?m)(?:^|a)*' to compile, but it did not: unexpected character: ?"
-multiline/repeat3-crlf,error,"expected '(?Rm)(?:^|a)*' to compile, but it did not: unexpected character: ?"
-multiline/repeat3-crlf-cr,error,"expected '(?Rm)(?:^|a)*' to compile, but it did not: unexpected character: ?"
+multiline/repeat2-no-multi-crlf,error,"expected '(?R)(?:^|a)+' to compile, but it did not: unexpected character '?'"
+multiline/repeat2-no-multi-crlf-cr,error,"expected '(?R)(?:^|a)+' to compile, but it did not: unexpected character '?'"
+multiline/repeat3,error,"expected '(?m)(?:^|a)*' to compile, but it did not: unexpected character '?'"
+multiline/repeat3-crlf,error,"expected '(?Rm)(?:^|a)*' to compile, but it did not: unexpected character '?'"
+multiline/repeat3-crlf-cr,error,"expected '(?Rm)(?:^|a)*' to compile, but it did not: unexpected character '?'"
 multiline/repeat3-no-multi,error,"expected #[{ id := 0, spans := #[some { start := 0, end := 0 }] }, { id := 0, spans := #[some { start := 1, end := 1 }] }, { id := 0, spans := #[some { start := 2, end := 5 }] }, { id := 0, spans := #[some { start := 6, end := 6 }] }], got #[#[(some (0, 0))], #[(some (1, 1))], #[(some (2, 5))], #[(some (5, 5))], #[(some (6, 6))]]"
-multiline/repeat3-no-multi-crlf,error,"expected '(?R)(?:^|a)*' to compile, but it did not: unexpected character: ?"
-multiline/repeat3-no-multi-crlf-cr,error,"expected '(?R)(?:^|a)*' to compile, but it did not: unexpected character: ?"
-multiline/repeat4,error,"expected '(?m)(?:^|a+)' to compile, but it did not: unexpected character: ?"
-multiline/repeat4-crlf,error,"expected '(?Rm)(?:^|a+)' to compile, but it did not: unexpected character: ?"
-multiline/repeat4-crlf-cr,error,"expected '(?Rm)(?:^|a+)' to compile, but it did not: unexpected character: ?"
+multiline/repeat3-no-multi-crlf,error,"expected '(?R)(?:^|a)*' to compile, but it did not: unexpected character '?'"
+multiline/repeat3-no-multi-crlf-cr,error,"expected '(?R)(?:^|a)*' to compile, but it did not: unexpected character '?'"
+multiline/repeat4,error,"expected '(?m)(?:^|a+)' to compile, but it did not: unexpected character '?'"
+multiline/repeat4-crlf,error,"expected '(?Rm)(?:^|a+)' to compile, but it did not: unexpected character '?'"
+multiline/repeat4-crlf-cr,error,"expected '(?Rm)(?:^|a+)' to compile, but it did not: unexpected character '?'"
 multiline/repeat4-no-multi,ok,
-multiline/repeat4-no-multi-crlf,error,"expected '(?R)(?:^|a+)' to compile, but it did not: unexpected character: ?"
-multiline/repeat4-no-multi-crlf-cr,error,"expected '(?R)(?:^|a+)' to compile, but it did not: unexpected character: ?"
-multiline/repeat5,error,"expected '(?m)(?:^|a*)' to compile, but it did not: unexpected character: ?"
-multiline/repeat5-crlf,error,"expected '(?Rm)(?:^|a*)' to compile, but it did not: unexpected character: ?"
-multiline/repeat5-crlf-cr,error,"expected '(?Rm)(?:^|a*)' to compile, but it did not: unexpected character: ?"
+multiline/repeat4-no-multi-crlf,error,"expected '(?R)(?:^|a+)' to compile, but it did not: unexpected character '?'"
+multiline/repeat4-no-multi-crlf-cr,error,"expected '(?R)(?:^|a+)' to compile, but it did not: unexpected character '?'"
+multiline/repeat5,error,"expected '(?m)(?:^|a*)' to compile, but it did not: unexpected character '?'"
+multiline/repeat5-crlf,error,"expected '(?Rm)(?:^|a*)' to compile, but it did not: unexpected character '?'"
+multiline/repeat5-crlf-cr,error,"expected '(?Rm)(?:^|a*)' to compile, but it did not: unexpected character '?'"
 multiline/repeat5-no-multi,error,"expected #[{ id := 0, spans := #[some { start := 0, end := 0 }] }, { id := 0, spans := #[some { start := 1, end := 1 }] }, { id := 0, spans := #[some { start := 2, end := 5 }] }, { id := 0, spans := #[some { start := 6, end := 6 }] }], got #[#[(some (0, 0))], #[(some (1, 1))], #[(some (2, 5))], #[(some (5, 5))], #[(some (6, 6))]]"
-multiline/repeat5-no-multi-crlf,error,"expected '(?R)(?:^|a*)' to compile, but it did not: unexpected character: ?"
-multiline/repeat5-no-multi-crlf-cr,error,"expected '(?R)(?:^|a*)' to compile, but it did not: unexpected character: ?"
-multiline/repeat6,error,"expected '(?m)(?:^[a-z])+' to compile, but it did not: unexpected character: ?"
-multiline/repeat6-crlf,error,"expected '(?Rm)(?:^[a-z])+' to compile, but it did not: unexpected character: ?"
-multiline/repeat6-crlf-cr,error,"expected '(?Rm)(?:^[a-z])+' to compile, but it did not: unexpected character: ?"
+multiline/repeat5-no-multi-crlf,error,"expected '(?R)(?:^|a*)' to compile, but it did not: unexpected character '?'"
+multiline/repeat5-no-multi-crlf-cr,error,"expected '(?R)(?:^|a*)' to compile, but it did not: unexpected character '?'"
+multiline/repeat6,error,"expected '(?m)(?:^[a-z])+' to compile, but it did not: unexpected character '?'"
+multiline/repeat6-crlf,error,"expected '(?Rm)(?:^[a-z])+' to compile, but it did not: unexpected character '?'"
+multiline/repeat6-crlf-cr,error,"expected '(?Rm)(?:^[a-z])+' to compile, but it did not: unexpected character '?'"
 multiline/repeat6-no-multi,ok,
-multiline/repeat6-no-multi-crlf,error,"expected '(?R)(?:^[a-z])+' to compile, but it did not: unexpected character: ?"
-multiline/repeat6-no-multi-crlf-cr,error,"expected '(?R)(?:^[a-z])+' to compile, but it did not: unexpected character: ?"
-multiline/repeat7,error,"expected '(?m)(?:^[a-z]{3}\n?)+' to compile, but it did not: unexpected character: ?"
-multiline/repeat7-crlf,error,"expected '(?Rm)(?:^[a-z]{3}\n?)+' to compile, but it did not: unexpected character: ?"
-multiline/repeat7-crlf-cr,error,"expected '(?Rm)(?:^[a-z]{3}\r?)+' to compile, but it did not: unexpected character: ?"
+multiline/repeat6-no-multi-crlf,error,"expected '(?R)(?:^[a-z])+' to compile, but it did not: unexpected character '?'"
+multiline/repeat6-no-multi-crlf-cr,error,"expected '(?R)(?:^[a-z])+' to compile, but it did not: unexpected character '?'"
+multiline/repeat7,error,"expected '(?m)(?:^[a-z]{3}\n?)+' to compile, but it did not: unexpected character '?'"
+multiline/repeat7-crlf,error,"expected '(?Rm)(?:^[a-z]{3}\n?)+' to compile, but it did not: unexpected character '?'"
+multiline/repeat7-crlf-cr,error,"expected '(?Rm)(?:^[a-z]{3}\r?)+' to compile, but it did not: unexpected character '?'"
 multiline/repeat7-no-multi,ok,
-multiline/repeat7-no-multi-crlf,error,"expected '(?R)(?:^[a-z]{3}\n?)+' to compile, but it did not: unexpected character: ?"
-multiline/repeat7-no-multi-crlf-cr,error,"expected '(?R)(?:^[a-z]{3}\r?)+' to compile, but it did not: unexpected character: ?"
-multiline/repeat8,error,"expected '(?m)(?:^[a-z]{3}\n?)*' to compile, but it did not: unexpected character: ?"
-multiline/repeat8-crlf,error,"expected '(?Rm)(?:^[a-z]{3}\n?)*' to compile, but it did not: unexpected character: ?"
-multiline/repeat8-crlf-cr,error,"expected '(?Rm)(?:^[a-z]{3}\r?)*' to compile, but it did not: unexpected character: ?"
+multiline/repeat7-no-multi-crlf,error,"expected '(?R)(?:^[a-z]{3}\n?)+' to compile, but it did not: unexpected character '?'"
+multiline/repeat7-no-multi-crlf-cr,error,"expected '(?R)(?:^[a-z]{3}\r?)+' to compile, but it did not: unexpected character '?'"
+multiline/repeat8,error,"expected '(?m)(?:^[a-z]{3}\n?)*' to compile, but it did not: unexpected character '?'"
+multiline/repeat8-crlf,error,"expected '(?Rm)(?:^[a-z]{3}\n?)*' to compile, but it did not: unexpected character '?'"
+multiline/repeat8-crlf-cr,error,"expected '(?Rm)(?:^[a-z]{3}\r?)*' to compile, but it did not: unexpected character '?'"
 multiline/repeat8-no-multi,error,"expected #[{ id := 0, spans := #[some { start := 0, end := 4 }] }, { id := 0, spans := #[some { start := 5, end := 5 }] }, { id := 0, spans := #[some { start := 6, end := 6 }] }, { id := 0, spans := #[some { start := 7, end := 7 }] }, { id := 0, spans := #[some { start := 8, end := 8 }] }, { id := 0, spans := #[some { start := 9, end := 9 }] }, { id := 0, spans := #[some { start := 10, end := 10 }] }, { id := 0, spans := #[some { start := 11, end := 11 }] }], got #[#[(some (0, 4))], #[(some (4, 4))], #[(some (5, 5))], #[(some (6, 6))], #[(some (7, 7))], #[(some (8, 8))], #[(some (9, 9))], #[(some (10, 10))], #[(some (11, 11))]]"
-multiline/repeat8-no-multi-crlf,error,"expected '(?R)(?:^[a-z]{3}\n?)*' to compile, but it did not: unexpected character: ?"
-multiline/repeat8-no-multi-crlf-cr,error,"expected '(?R)(?:^[a-z]{3}\r?)*' to compile, but it did not: unexpected character: ?"
-multiline/repeat9,error,"expected '(?m)(?:\n?[a-z]{3}$)+' to compile, but it did not: unexpected character: ?"
-multiline/repeat9-crlf,error,"expected '(?Rm)(?:\n?[a-z]{3}$)+' to compile, but it did not: unexpected character: ?"
-multiline/repeat9-crlf-cr,error,"expected '(?Rm)(?:\r?[a-z]{3}$)+' to compile, but it did not: unexpected character: ?"
+multiline/repeat8-no-multi-crlf,error,"expected '(?R)(?:^[a-z]{3}\n?)*' to compile, but it did not: unexpected character '?'"
+multiline/repeat8-no-multi-crlf-cr,error,"expected '(?R)(?:^[a-z]{3}\r?)*' to compile, but it did not: unexpected character '?'"
+multiline/repeat9,error,"expected '(?m)(?:\n?[a-z]{3}$)+' to compile, but it did not: unexpected character '?'"
+multiline/repeat9-crlf,error,"expected '(?Rm)(?:\n?[a-z]{3}$)+' to compile, but it did not: unexpected character '?'"
+multiline/repeat9-crlf-cr,error,"expected '(?Rm)(?:\r?[a-z]{3}$)+' to compile, but it did not: unexpected character '?'"
 multiline/repeat9-no-multi,ok,
-multiline/repeat9-no-multi-crlf,error,"expected '(?R)(?:\n?[a-z]{3}$)+' to compile, but it did not: unexpected character: ?"
-multiline/repeat9-no-multi-crlf-cr,error,"expected '(?R)(?:\r?[a-z]{3}$)+' to compile, but it did not: unexpected character: ?"
-multiline/repeat10,error,"expected '(?m)(?:\n?[a-z]{3}$)*' to compile, but it did not: unexpected character: ?"
-multiline/repeat10-crlf,error,"expected '(?Rm)(?:\n?[a-z]{3}$)*' to compile, but it did not: unexpected character: ?"
-multiline/repeat10-crlf-cr,error,"expected '(?Rm)(?:\r?[a-z]{3}$)*' to compile, but it did not: unexpected character: ?"
+multiline/repeat9-no-multi-crlf,error,"expected '(?R)(?:\n?[a-z]{3}$)+' to compile, but it did not: unexpected character '?'"
+multiline/repeat9-no-multi-crlf-cr,error,"expected '(?R)(?:\r?[a-z]{3}$)+' to compile, but it did not: unexpected character '?'"
+multiline/repeat10,error,"expected '(?m)(?:\n?[a-z]{3}$)*' to compile, but it did not: unexpected character '?'"
+multiline/repeat10-crlf,error,"expected '(?Rm)(?:\n?[a-z]{3}$)*' to compile, but it did not: unexpected character '?'"
+multiline/repeat10-crlf-cr,error,"expected '(?Rm)(?:\r?[a-z]{3}$)*' to compile, but it did not: unexpected character '?'"
 multiline/repeat10-no-multi,error,"expected #[{ id := 0, spans := #[some { start := 0, end := 0 }] }, { id := 0, spans := #[some { start := 1, end := 1 }] }, { id := 0, spans := #[some { start := 2, end := 2 }] }, { id := 0, spans := #[some { start := 3, end := 3 }] }, { id := 0, spans := #[some { start := 4, end := 4 }] }, { id := 0, spans := #[some { start := 5, end := 5 }] }, { id := 0, spans := #[some { start := 6, end := 6 }] }, { id := 0, spans := #[some { start := 7, end := 11 }] }], got #[#[(some (0, 0))], #[(some (1, 1))], #[(some (2, 2))], #[(some (3, 3))], #[(some (4, 4))], #[(some (5, 5))], #[(some (6, 6))], #[(some (7, 11))], #[(some (11, 11))]]"
-multiline/repeat10-no-multi-crlf,error,"expected '(?R)(?:\n?[a-z]{3}$)*' to compile, but it did not: unexpected character: ?"
-multiline/repeat10-no-multi-crlf-cr,error,"expected '(?R)(?:\r?[a-z]{3}$)*' to compile, but it did not: unexpected character: ?"
-multiline/repeat11,error,"expected '(?m)^*' to compile, but it did not: unexpected character: ?"
-multiline/repeat11-crlf,error,"expected '(?Rm)^*' to compile, but it did not: unexpected character: ?"
-multiline/repeat11-crlf-cr,error,"expected '(?Rm)^*' to compile, but it did not: unexpected character: ?"
+multiline/repeat10-no-multi-crlf,error,"expected '(?R)(?:\n?[a-z]{3}$)*' to compile, but it did not: unexpected character '?'"
+multiline/repeat10-no-multi-crlf-cr,error,"expected '(?R)(?:\r?[a-z]{3}$)*' to compile, but it did not: unexpected character '?'"
+multiline/repeat11,error,"expected '(?m)^*' to compile, but it did not: unexpected character '?'"
+multiline/repeat11-crlf,error,"expected '(?Rm)^*' to compile, but it did not: unexpected character '?'"
+multiline/repeat11-crlf-cr,error,"expected '(?Rm)^*' to compile, but it did not: unexpected character '?'"
 multiline/repeat11-no-multi,ok,
-multiline/repeat11-no-multi-crlf,error,"expected '(?R)^*' to compile, but it did not: unexpected character: ?"
-multiline/repeat11-no-multi-crlf-cr,error,"expected '(?R)^*' to compile, but it did not: unexpected character: ?"
-multiline/repeat12,error,"expected '(?m)^+' to compile, but it did not: unexpected character: ?"
-multiline/repeat12-crlf,error,"expected '(?Rm)^+' to compile, but it did not: unexpected character: ?"
-multiline/repeat12-crlf-cr,error,"expected '(?Rm)^+' to compile, but it did not: unexpected character: ?"
+multiline/repeat11-no-multi-crlf,error,"expected '(?R)^*' to compile, but it did not: unexpected character '?'"
+multiline/repeat11-no-multi-crlf-cr,error,"expected '(?R)^*' to compile, but it did not: unexpected character '?'"
+multiline/repeat12,error,"expected '(?m)^+' to compile, but it did not: unexpected character '?'"
+multiline/repeat12-crlf,error,"expected '(?Rm)^+' to compile, but it did not: unexpected character '?'"
+multiline/repeat12-crlf-cr,error,"expected '(?Rm)^+' to compile, but it did not: unexpected character '?'"
 multiline/repeat12-no-multi,ok,
-multiline/repeat12-no-multi-crlf,error,"expected '(?R)^+' to compile, but it did not: unexpected character: ?"
-multiline/repeat12-no-multi-crlf-cr,error,"expected '(?R)^+' to compile, but it did not: unexpected character: ?"
-multiline/repeat13,error,"expected '(?m)$*' to compile, but it did not: unexpected character: ?"
-multiline/repeat13-crlf,error,"expected '(?Rm)$*' to compile, but it did not: unexpected character: ?"
-multiline/repeat13-crlf-cr,error,"expected '(?Rm)$*' to compile, but it did not: unexpected character: ?"
+multiline/repeat12-no-multi-crlf,error,"expected '(?R)^+' to compile, but it did not: unexpected character '?'"
+multiline/repeat12-no-multi-crlf-cr,error,"expected '(?R)^+' to compile, but it did not: unexpected character '?'"
+multiline/repeat13,error,"expected '(?m)$*' to compile, but it did not: unexpected character '?'"
+multiline/repeat13-crlf,error,"expected '(?Rm)$*' to compile, but it did not: unexpected character '?'"
+multiline/repeat13-crlf-cr,error,"expected '(?Rm)$*' to compile, but it did not: unexpected character '?'"
 multiline/repeat13-no-multi,ok,
-multiline/repeat13-no-multi-crlf,error,"expected '(?R)$*' to compile, but it did not: unexpected character: ?"
-multiline/repeat13-no-multi-crlf-cr,error,"expected '(?R)$*' to compile, but it did not: unexpected character: ?"
-multiline/repeat14,error,"expected '(?m)$+' to compile, but it did not: unexpected character: ?"
-multiline/repeat14-crlf,error,"expected '(?Rm)$+' to compile, but it did not: unexpected character: ?"
-multiline/repeat14-crlf-cr,error,"expected '(?Rm)$+' to compile, but it did not: unexpected character: ?"
+multiline/repeat13-no-multi-crlf,error,"expected '(?R)$*' to compile, but it did not: unexpected character '?'"
+multiline/repeat13-no-multi-crlf-cr,error,"expected '(?R)$*' to compile, but it did not: unexpected character '?'"
+multiline/repeat14,error,"expected '(?m)$+' to compile, but it did not: unexpected character '?'"
+multiline/repeat14-crlf,error,"expected '(?Rm)$+' to compile, but it did not: unexpected character '?'"
+multiline/repeat14-crlf-cr,error,"expected '(?Rm)$+' to compile, but it did not: unexpected character '?'"
 multiline/repeat14-no-multi,error,"expected #[{ id := 0, spans := #[some { start := 4, end := 4 }] }], got #[#[(some (4, 4))], #[(some (4, 4))]]"
-multiline/repeat14-no-multi-crlf,error,"expected '(?R)$+' to compile, but it did not: unexpected character: ?"
-multiline/repeat14-no-multi-crlf-cr,error,"expected '(?R)$+' to compile, but it did not: unexpected character: ?"
-multiline/repeat15,error,"expected '(?m)(?:$\n)+' to compile, but it did not: unexpected character: ?"
-multiline/repeat15-crlf,error,"expected '(?Rm)(?:$\n)+' to compile, but it did not: unexpected character: ?"
-multiline/repeat15-crlf-cr,error,"expected '(?Rm)(?:$\r)+' to compile, but it did not: unexpected character: ?"
+multiline/repeat14-no-multi-crlf,error,"expected '(?R)$+' to compile, but it did not: unexpected character '?'"
+multiline/repeat14-no-multi-crlf-cr,error,"expected '(?R)$+' to compile, but it did not: unexpected character '?'"
+multiline/repeat15,error,"expected '(?m)(?:$\n)+' to compile, but it did not: unexpected character '?'"
+multiline/repeat15-crlf,error,"expected '(?Rm)(?:$\n)+' to compile, but it did not: unexpected character '?'"
+multiline/repeat15-crlf-cr,error,"expected '(?Rm)(?:$\r)+' to compile, but it did not: unexpected character '?'"
 multiline/repeat15-no-multi,ok,
-multiline/repeat15-no-multi-crlf,error,"expected '(?R)(?:$\n)+' to compile, but it did not: unexpected character: ?"
-multiline/repeat15-no-multi-crlf-cr,error,"expected '(?R)(?:$\r)+' to compile, but it did not: unexpected character: ?"
-multiline/repeat16,error,"expected '(?m)(?:$\n)*' to compile, but it did not: unexpected character: ?"
-multiline/repeat16-crlf,error,"expected '(?Rm)(?:$\n)*' to compile, but it did not: unexpected character: ?"
-multiline/repeat16-crlf-cr,error,"expected '(?Rm)(?:$\r)*' to compile, but it did not: unexpected character: ?"
+multiline/repeat15-no-multi-crlf,error,"expected '(?R)(?:$\n)+' to compile, but it did not: unexpected character '?'"
+multiline/repeat15-no-multi-crlf-cr,error,"expected '(?R)(?:$\r)+' to compile, but it did not: unexpected character '?'"
+multiline/repeat16,error,"expected '(?m)(?:$\n)*' to compile, but it did not: unexpected character '?'"
+multiline/repeat16-crlf,error,"expected '(?Rm)(?:$\n)*' to compile, but it did not: unexpected character '?'"
+multiline/repeat16-crlf-cr,error,"expected '(?Rm)(?:$\r)*' to compile, but it did not: unexpected character '?'"
 multiline/repeat16-no-multi,ok,
-multiline/repeat16-no-multi-crlf,error,"expected '(?R)(?:$\n)*' to compile, but it did not: unexpected character: ?"
-multiline/repeat16-no-multi-crlf-cr,error,"expected '(?R)(?:$\r)*' to compile, but it did not: unexpected character: ?"
-multiline/repeat17,error,"expected '(?m)(?:$\n^)+' to compile, but it did not: unexpected character: ?"
-multiline/repeat17-crlf,error,"expected '(?Rm)(?:$\n^)+' to compile, but it did not: unexpected character: ?"
-multiline/repeat17-crlf-cr,error,"expected '(?Rm)(?:$\r^)+' to compile, but it did not: unexpected character: ?"
+multiline/repeat16-no-multi-crlf,error,"expected '(?R)(?:$\n)*' to compile, but it did not: unexpected character '?'"
+multiline/repeat16-no-multi-crlf-cr,error,"expected '(?R)(?:$\r)*' to compile, but it did not: unexpected character '?'"
+multiline/repeat17,error,"expected '(?m)(?:$\n^)+' to compile, but it did not: unexpected character '?'"
+multiline/repeat17-crlf,error,"expected '(?Rm)(?:$\n^)+' to compile, but it did not: unexpected character '?'"
+multiline/repeat17-crlf-cr,error,"expected '(?Rm)(?:$\r^)+' to compile, but it did not: unexpected character '?'"
 multiline/repeat17-no-multi,ok,
-multiline/repeat17-no-multi-crlf,error,"expected '(?R)(?:$\n^)+' to compile, but it did not: unexpected character: ?"
-multiline/repeat17-no-multi-crlf-cr,error,"expected '(?R)(?:$\r^)+' to compile, but it did not: unexpected character: ?"
-multiline/repeat18,error,"expected '(?m)(?:^|$)+' to compile, but it did not: unexpected character: ?"
-multiline/repeat18-crlf,error,"expected '(?Rm)(?:^|$)+' to compile, but it did not: unexpected character: ?"
-multiline/repeat18-crlf-cr,error,"expected '(?Rm)(?:^|$)+' to compile, but it did not: unexpected character: ?"
+multiline/repeat17-no-multi-crlf,error,"expected '(?R)(?:$\n^)+' to compile, but it did not: unexpected character '?'"
+multiline/repeat17-no-multi-crlf-cr,error,"expected '(?R)(?:$\r^)+' to compile, but it did not: unexpected character '?'"
+multiline/repeat18,error,"expected '(?m)(?:^|$)+' to compile, but it did not: unexpected character '?'"
+multiline/repeat18-crlf,error,"expected '(?Rm)(?:^|$)+' to compile, but it did not: unexpected character '?'"
+multiline/repeat18-crlf-cr,error,"expected '(?Rm)(?:^|$)+' to compile, but it did not: unexpected character '?'"
 multiline/repeat18-no-multi,error,"expected #[{ id := 0, spans := #[some { start := 0, end := 0 }] }, { id := 0, spans := #[some { start := 7, end := 7 }] }], got #[#[(some (0, 0))], #[(some (7, 7))], #[(some (7, 7))]]"
-multiline/repeat18-no-multi-crlf,error,"expected '(?R)(?:^|$)+' to compile, but it did not: unexpected character: ?"
-multiline/repeat18-no-multi-crlf-cr,error,"expected '(?R)(?:^|$)+' to compile, but it did not: unexpected character: ?"
-multiline/match-line-100,error,"expected '(?m)^.+$' to compile, but it did not: unexpected character: ?"
-multiline/match-line-100-crlf,error,"expected '(?Rm)^.+$' to compile, but it did not: unexpected character: ?"
-multiline/match-line-100-crlf-cr,error,"expected '(?Rm)^.+$' to compile, but it did not: unexpected character: ?"
+multiline/repeat18-no-multi-crlf,error,"expected '(?R)(?:^|$)+' to compile, but it did not: unexpected character '?'"
+multiline/repeat18-no-multi-crlf-cr,error,"expected '(?R)(?:^|$)+' to compile, but it did not: unexpected character '?'"
+multiline/match-line-100,error,"expected '(?m)^.+$' to compile, but it did not: unexpected character '?'"
+multiline/match-line-100-crlf,error,"expected '(?Rm)^.+$' to compile, but it did not: unexpected character '?'"
+multiline/match-line-100-crlf-cr,error,"expected '(?Rm)^.+$' to compile, but it did not: unexpected character '?'"
 multiline/match-line-200,unsupported,
 multiline/match-line-200-crlf,unsupported,
 multiline/match-line-200-crlf-cr,unsupported,
@@ -393,13 +399,15 @@ regression/invalid-regex-no-crash-100,ok,
 regression/invalid-regex-no-crash-200,ok,
 regression/invalid-regex-no-crash-300,ok,
 regression/invalid-regex-no-crash-400,ok,
-regression/unsorted-binary-search-100,error,"expected '(?i-u)[a_]+' to compile, but it did not: unexpected character: -"
-regression/unsorted-binary-search-200,error,"expected '(?i-u)[A_]+' to compile, but it did not: unexpected character: -"
-regression/unicode-case-lower-nocase-flag,error,"expected '(?i)\p{Ll}+' to compile, but it did not: unexpected escaped character: p"
+regression/unsorted-binary-search-100,error,"expected '(?i-u)[a_]+' to compile, but it did not: unexpected character '-'"
+regression/unsorted-binary-search-200,error,"expected '(?i-u)[A_]+' to compile, but it did not: unexpected character '-'"
+regression/unicode-case-lower-nocase-flag,error,"expected '(?i)\p{Ll}+' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
 regression/negated-char-class-100,ok,
 regression/negated-char-class-200,error,"expected #[], got #[#[(some (0, 1))]]"
-regression/ascii-word-underscore,error,"expected '[[:word:]]' to compile, but it did not: unsupported character class"
-regression/captures-repeat,error,"expected '([a-f]){2}(?P<foo>[x-z])' to compile, but it did not: unexpected character: ?"
+regression/ascii-word-underscore,error,"expected '[[:word:]]' to compile, but it did not: unsupported character class
+  hint: POSIX classes such as '[:alpha:]' are not supported: use '\w', '\d' or an explicit range"
+regression/captures-repeat,error,"expected '([a-f]){2}(?P<foo>[x-z])' to compile, but it did not: unexpected character '?'"
 regression/alt-in-alt-100,error,"expected #[{ id := 0, spans := #[some { start := 0, end := 1 }] }, { id := 0, spans := #[some { start := 2, end := 2 }] }], got #[#[(some (0, 1))], #[(some (2, 2))], #[(some (2, 2))]]"
 regression/alt-in-alt-200,ok,
 regression/leftmost-first-prefix,ok,
@@ -409,16 +417,16 @@ regression/word-boundary-alone-200,ok,
 regression/word-boundary-ascii-no-capture,unsupported,
 regression/word-boundary-ascii-capture,unsupported,
 regression/partial-anchor,ok,
-regression/endl-or-word-boundary,error,"expected '(?m:$)|(?-u:\b)' to compile, but it did not: unexpected character: ?"
-regression/zero-or-end,error,"expected '(?i-u:\x00)|$' to compile, but it did not: unexpected character: -"
-regression/y-or-endl,error,"expected '(?i-u:y)|(?m:$)' to compile, but it did not: unexpected character: -"
-regression/word-boundary-start-x,error,"expected '(?u:\b)^(?-u:X)' to compile, but it did not: unexpected character: ?"
-regression/word-boundary-ascii-start-x,error,"expected '(?-u:\b)^(?-u:X)' to compile, but it did not: unexpected character: ?"
+regression/endl-or-word-boundary,error,"expected '(?m:$)|(?-u:\b)' to compile, but it did not: unexpected character '?'"
+regression/zero-or-end,error,"expected '(?i-u:\x00)|$' to compile, but it did not: unexpected character '-'"
+regression/y-or-endl,error,"expected '(?i-u:y)|(?m:$)' to compile, but it did not: unexpected character '-'"
+regression/word-boundary-start-x,error,"expected '(?u:\b)^(?-u:X)' to compile, but it did not: unexpected character '?'"
+regression/word-boundary-ascii-start-x,error,"expected '(?-u:\b)^(?-u:X)' to compile, but it did not: unexpected character '?'"
 regression/end-not-word-boundary,unsupported,
 regression/partial-anchor-alternate-begin,ok,
 regression/partial-anchor-alternate-end,ok,
 regression/lits-unambiguous-100,ok,
-regression/lits-unambiguous-200,error,"expected '((IMG|CAM|MG|MB2)_|(DSCN|CIMG))(?P<n>[0-9]+)$' to compile, but it did not: unexpected character: ?"
+regression/lits-unambiguous-200,error,"expected '((IMG|CAM|MG|MB2)_|(DSCN|CIMG))(?P<n>[0-9]+)$' to compile, but it did not: unexpected character '?'"
 regression/negated-full-byte-range,unsupported,
 regression/strange-anchor-non-complete-prefix,ok,
 regression/strange-anchor-non-complete-suffix,ok,
@@ -427,7 +435,7 @@ regression/captures-after-dfa-premature-end-200,ok,
 regression/captures-after-dfa-premature-end-300,ok,
 regression/captures-after-dfa-premature-end-400,ok,
 regression/literal-panic,ok,
-regression/empty-flag-expr,error,"expected '(?:(?:(?x)))' to compile, but it did not: unexpected character: ?"
+regression/empty-flag-expr,error,"expected '(?:(?:(?x)))' to compile, but it did not: unexpected character '?'"
 regression/invalid-repetition,ok,
 regression/flags-are-unset,error,"expected #[{ id := 0, spans := #[some { start := 0, end := 3 }] }, { id := 0, spans := #[some { start := 4, end := 7 }] }, { id := 0, spans := #[some { start := 12, end := 15 }] }], got #[#[(some (0, 3))], #[(some (4, 7))], #[(some (8, 11))], #[(some (12, 15))]]"
 regression/empty-group-with-unicode,ok,
@@ -439,10 +447,12 @@ regression/reverse-suffix-200,ok,
 regression/reverse-suffix-300,unsupported,
 regression/stops,unsupported,
 regression/stops-ascii,unsupported,
-regression/adjacent-line-boundary-100,error,"expected '(?m)^(?:[^ ]+?)$' to compile, but it did not: unexpected character: ?"
-regression/adjacent-line-boundary-200,error,"expected '(?m)^(?:[^ ]+?)$' to compile, but it did not: unexpected character: ?"
-regression/anchored-prefix-100,error,"expected '^a[[:^space:]]' to compile, but it did not: unsupported character class"
-regression/anchored-prefix-200,error,"expected '^a[[:^space:]]' to compile, but it did not: unsupported character class"
+regression/adjacent-line-boundary-100,error,"expected '(?m)^(?:[^ ]+?)$' to compile, but it did not: unexpected character '?'"
+regression/adjacent-line-boundary-200,error,"expected '(?m)^(?:[^ ]+?)$' to compile, but it did not: unexpected character '?'"
+regression/anchored-prefix-100,error,"expected '^a[[:^space:]]' to compile, but it did not: unsupported character class
+  hint: POSIX classes such as '[:alpha:]' are not supported: use '\w', '\d' or an explicit range"
+regression/anchored-prefix-200,error,"expected '^a[[:^space:]]' to compile, but it did not: unsupported character class
+  hint: POSIX classes such as '[:alpha:]' are not supported: use '\w', '\d' or an explicit range"
 regression/anchored-prefix-300,ok,
 regression/aho-corasick-100,ok,
 regression/interior-anchor-capture,ok,
@@ -451,7 +461,7 @@ regression/i429-0,unsupported,
 regression/i429-1,unsupported,
 regression/i429-2,unsupported,
 regression/i429-3,unsupported,
-regression/i429-3-utf8,error,"expected '(?:(?-u:\B)|(?su:.))+' to compile, but it did not: unexpected character: ?"
+regression/i429-3-utf8,error,"expected '(?:(?-u:\B)|(?su:.))+' to compile, but it did not: unexpected character '?'"
 regression/i429-4,unsupported,
 regression/i429-5,unsupported,
 regression/i429-6,unsupported,
@@ -469,11 +479,13 @@ regression/captures-wrong-order,ok,
 regression/negated-unicode-word-boundary-dfa-fail,error,"expected #[{ id := 0, spans := #[some { start := 0, end := 3 }] }], got #[#[(some (0, 3))], #[(some (3, 3))]]"
 regression/missed-match,ok,
 regression/regex-to-glob,unsupported,
-regression/reverse-inner-plus-shorter-than-expected,error,"expected '(?:(\d+)[:.])?(\d{1,2})[:.](\d{2})' to compile, but it did not: unsupported character class"
+regression/reverse-inner-plus-shorter-than-expected,error,"expected '(?:(\d+)[:.])?(\d{1,2})[:.](\d{2})' to compile, but it did not: unsupported character class
+  hint: POSIX classes such as '[:alpha:]' are not supported: use '\w', '\d' or an explicit range"
 regression/reverse-inner-short,ok,
 regression/prefilter-with-aho-corasick-standard-semantics,unsupported,
 regression/non-prefix-literal-quit-state,ok,
-regression/hir-optimization-out-of-order-class,error,"expected '^[[:alnum:]./-]+$' to compile, but it did not: unsupported character class"
+regression/hir-optimization-out-of-order-class,error,"expected '^[[:alnum:]./-]+$' to compile, but it did not: unsupported character class
+  hint: POSIX classes such as '[:alpha:]' are not supported: use '\w', '\d' or an explicit range"
 regression/improper-reverse-suffix-optimization,ok,
 set/basic10,unsupported,
 set/basic10-leftmost-first,unsupported,
@@ -540,15 +552,23 @@ unicode/wb-200,ok,
 unicode/wb-300,error,"expected #[{ id := 0, spans := #[some { start := 0, end := 1 }] }], got #[]"
 unicode/wb-400,ok,
 unicode/class1,ok,
-unicode/class2,error,"expected '\pN' to compile, but it did not: unexpected escaped character: p"
-unicode/class3,error,"expected '\pN+' to compile, but it did not: unexpected escaped character: p"
-unicode/class4,error,"expected '\PN+' to compile, but it did not: unexpected escaped character: P"
-unicode/class5,error,"expected '[\PN]+' to compile, but it did not: unexpected escaped character: P"
-unicode/class6,error,"expected '[^\PN]+' to compile, but it did not: unexpected escaped character: P"
-unicode/class7,error,"expected '\p{Lu}+' to compile, but it did not: unexpected escaped character: p"
+unicode/class2,error,"expected '\pN' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class3,error,"expected '\pN+' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class4,error,"expected '\PN+' to compile, but it did not: unexpected escaped character '\P'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class5,error,"expected '[\PN]+' to compile, but it did not: unexpected escaped character '\P'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class6,error,"expected '[^\PN]+' to compile, but it did not: unexpected escaped character '\P'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class7,error,"expected '\p{Lu}+' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
 unicode/class8,unsupported,
-unicode/class9,error,"expected '\pL+' to compile, but it did not: unexpected escaped character: p"
-unicode/class10,error,"expected '\p{Ll}+' to compile, but it did not: unexpected escaped character: p"
+unicode/class9,error,"expected '\pL+' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class10,error,"expected '\p{Ll}+' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
 unicode/perl1,error,"expected #[{ id := 0, spans := #[some { start := 0, end := 4 }] }], got #[#[(some (0, 1))], #[(some (3, 4))]]"
 unicode/perl2,ok,
 unicode/perl3,ok,
@@ -558,63 +578,120 @@ unicode/perl6,ok,
 unicode/perl7,error,"expected #[{ id := 0, spans := #[some { start := 0, end := 3 }] }], got #[]"
 unicode/perl8,ok,
 unicode/perl9,ok,
-unicode/class-gencat1,error,"expected '\p{Cased_Letter}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gencat2,error,"expected '\p{Close_Punctuation}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gencat3,error,"expected '\p{Connector_Punctuation}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gencat4,error,"expected '\p{Control}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gencat5,error,"expected '\p{Currency_Symbol}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gencat6,error,"expected '\p{Dash_Punctuation}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gencat7,error,"expected '\p{Decimal_Number}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gencat8,error,"expected '\p{Enclosing_Mark}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gencat9,error,"expected '\p{Final_Punctuation}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gencat10,error,"expected '\p{Format}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gencat11,error,"expected '\p{Initial_Punctuation}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gencat12,error,"expected '\p{Letter}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gencat13,error,"expected '\p{Letter_Number}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gencat14,error,"expected '\p{Line_Separator}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gencat15,error,"expected '\p{Lowercase_Letter}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gencat16,error,"expected '\p{Mark}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gencat17,error,"expected '\p{Math}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gencat18,error,"expected '\p{Modifier_Letter}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gencat19,error,"expected '\p{Modifier_Symbol}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gencat20,error,"expected '\p{Nonspacing_Mark}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gencat21,error,"expected '\p{Number}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gencat22,error,"expected '\p{Open_Punctuation}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gencat23,error,"expected '\p{Other}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gencat24,error,"expected '\p{Other_Letter}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gencat25,error,"expected '\p{Other_Number}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gencat26,error,"expected '\p{Other_Punctuation}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gencat27,error,"expected '\p{Other_Symbol}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gencat28,error,"expected '\p{Paragraph_Separator}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gencat29,error,"expected '\p{Private_Use}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gencat30,error,"expected '\p{Punctuation}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gencat31,error,"expected '\p{Separator}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gencat32,error,"expected '\p{Space_Separator}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gencat33,error,"expected '\p{Spacing_Mark}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gencat34,error,"expected '\p{Symbol}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gencat35,error,"expected '\p{Titlecase_Letter}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gencat36,error,"expected '\p{Unassigned}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gencat37,error,"expected '\p{Uppercase_Letter}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-emoji1,error,"expected '\p{Emoji}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-emoji2,error,"expected '\p{emoji}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-emoji3,error,"expected '\p{extendedpictographic}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-emoji4,error,"expected '\p{extendedpictographic}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gcb1,error,"expected '\p{grapheme_cluster_break=prepend}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gcb2,error,"expected '\p{gcb=regional_indicator}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gcb3,error,"expected '\p{gcb=ri}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gcb4,error,"expected '\p{regionalindicator}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gcb5,error,"expected '\p{gcb=lvt}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-gcb6,error,"expected '\p{gcb=zwj}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-word-break1,error,"expected '\p{word_break=Hebrew_Letter}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-word-break2,error,"expected '\p{wb=hebrewletter}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-word-break3,error,"expected '\p{wb=ExtendNumLet}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-word-break4,error,"expected '\p{wb=WSegSpace}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-word-break5,error,"expected '\p{wb=numeric}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-sentence-break1,error,"expected '\p{sentence_break=Lower}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-sentence-break2,error,"expected '\p{sb=lower}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-sentence-break3,error,"expected '\p{sb=Close}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-sentence-break4,error,"expected '\p{sb=Close}' to compile, but it did not: unexpected escaped character: p"
-unicode/class-sentence-break5,error,"expected '\p{sb=SContinue}' to compile, but it did not: unexpected escaped character: p"
+unicode/class-gencat1,error,"expected '\p{Cased_Letter}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gencat2,error,"expected '\p{Close_Punctuation}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gencat3,error,"expected '\p{Connector_Punctuation}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gencat4,error,"expected '\p{Control}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gencat5,error,"expected '\p{Currency_Symbol}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gencat6,error,"expected '\p{Dash_Punctuation}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gencat7,error,"expected '\p{Decimal_Number}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gencat8,error,"expected '\p{Enclosing_Mark}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gencat9,error,"expected '\p{Final_Punctuation}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gencat10,error,"expected '\p{Format}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gencat11,error,"expected '\p{Initial_Punctuation}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gencat12,error,"expected '\p{Letter}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gencat13,error,"expected '\p{Letter_Number}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gencat14,error,"expected '\p{Line_Separator}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gencat15,error,"expected '\p{Lowercase_Letter}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gencat16,error,"expected '\p{Mark}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gencat17,error,"expected '\p{Math}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gencat18,error,"expected '\p{Modifier_Letter}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gencat19,error,"expected '\p{Modifier_Symbol}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gencat20,error,"expected '\p{Nonspacing_Mark}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gencat21,error,"expected '\p{Number}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gencat22,error,"expected '\p{Open_Punctuation}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gencat23,error,"expected '\p{Other}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gencat24,error,"expected '\p{Other_Letter}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gencat25,error,"expected '\p{Other_Number}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gencat26,error,"expected '\p{Other_Punctuation}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gencat27,error,"expected '\p{Other_Symbol}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gencat28,error,"expected '\p{Paragraph_Separator}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gencat29,error,"expected '\p{Private_Use}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gencat30,error,"expected '\p{Punctuation}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gencat31,error,"expected '\p{Separator}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gencat32,error,"expected '\p{Space_Separator}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gencat33,error,"expected '\p{Spacing_Mark}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gencat34,error,"expected '\p{Symbol}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gencat35,error,"expected '\p{Titlecase_Letter}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gencat36,error,"expected '\p{Unassigned}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gencat37,error,"expected '\p{Uppercase_Letter}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-emoji1,error,"expected '\p{Emoji}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-emoji2,error,"expected '\p{emoji}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-emoji3,error,"expected '\p{extendedpictographic}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-emoji4,error,"expected '\p{extendedpictographic}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gcb1,error,"expected '\p{grapheme_cluster_break=prepend}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gcb2,error,"expected '\p{gcb=regional_indicator}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gcb3,error,"expected '\p{gcb=ri}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gcb4,error,"expected '\p{regionalindicator}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gcb5,error,"expected '\p{gcb=lvt}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-gcb6,error,"expected '\p{gcb=zwj}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-word-break1,error,"expected '\p{word_break=Hebrew_Letter}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-word-break2,error,"expected '\p{wb=hebrewletter}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-word-break3,error,"expected '\p{wb=ExtendNumLet}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-word-break4,error,"expected '\p{wb=WSegSpace}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-word-break5,error,"expected '\p{wb=numeric}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-sentence-break1,error,"expected '\p{sentence_break=Lower}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-sentence-break2,error,"expected '\p{sb=lower}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-sentence-break3,error,"expected '\p{sb=Close}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-sentence-break4,error,"expected '\p{sb=Close}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
+unicode/class-sentence-break5,error,"expected '\p{sb=SContinue}' to compile, but it did not: unexpected escaped character '\p'
+  hint: valid escapes are: \n \t \r \a \f \v \0 \- \} \\ \d \D \s \S \w \W \xNN \u{...}"
 utf8/empty-utf8yes,ok,
 utf8/empty-utf8yes-overlapping,unsupported,
 utf8/empty-utf8no,unsupported,
@@ -665,28 +742,28 @@ word-boundary-special/word-end-ascii-070,unsupported,
 word-boundary-special/word-end-ascii-080,unsupported,
 word-boundary-special/word-end-ascii-090,unsupported,
 word-boundary-special/word-end-ascii-110,unsupported,
-word-boundary-special/word-start-unicode-010,error,"expected '\b{start}' to compile, but it did not: unexpected character: s"
-word-boundary-special/word-start-unicode-020,error,"expected '\b{start}' to compile, but it did not: unexpected character: s"
-word-boundary-special/word-start-unicode-030,error,"expected '\b{start}' to compile, but it did not: unexpected character: s"
-word-boundary-special/word-start-unicode-040,error,"expected '\b{start}' to compile, but it did not: unexpected character: s"
-word-boundary-special/word-start-unicode-050,error,"expected '\b{start}' to compile, but it did not: unexpected character: s"
-word-boundary-special/word-start-unicode-060,error,"expected '\b{start}' to compile, but it did not: unexpected character: s"
+word-boundary-special/word-start-unicode-010,error,"expected '\b{start}' to compile, but it did not: unexpected character 's'"
+word-boundary-special/word-start-unicode-020,error,"expected '\b{start}' to compile, but it did not: unexpected character 's'"
+word-boundary-special/word-start-unicode-030,error,"expected '\b{start}' to compile, but it did not: unexpected character 's'"
+word-boundary-special/word-start-unicode-040,error,"expected '\b{start}' to compile, but it did not: unexpected character 's'"
+word-boundary-special/word-start-unicode-050,error,"expected '\b{start}' to compile, but it did not: unexpected character 's'"
+word-boundary-special/word-start-unicode-060,error,"expected '\b{start}' to compile, but it did not: unexpected character 's'"
 word-boundary-special/word-start-unicode-060-bounds,unsupported,
-word-boundary-special/word-start-unicode-070,error,"expected '\b{start}' to compile, but it did not: unexpected character: s"
-word-boundary-special/word-start-unicode-080,error,"expected '\b{start}' to compile, but it did not: unexpected character: s"
-word-boundary-special/word-start-unicode-090,error,"expected '\b{start}' to compile, but it did not: unexpected character: s"
-word-boundary-special/word-start-unicode-110,error,"expected '\b{start}' to compile, but it did not: unexpected character: s"
-word-boundary-special/word-end-unicode-010,error,"expected '\b{end}' to compile, but it did not: unexpected character: e"
-word-boundary-special/word-end-unicode-020,error,"expected '\b{end}' to compile, but it did not: unexpected character: e"
-word-boundary-special/word-end-unicode-030,error,"expected '\b{end}' to compile, but it did not: unexpected character: e"
-word-boundary-special/word-end-unicode-040,error,"expected '\b{end}' to compile, but it did not: unexpected character: e"
-word-boundary-special/word-end-unicode-050,error,"expected '\b{end}' to compile, but it did not: unexpected character: e"
-word-boundary-special/word-end-unicode-060,error,"expected '\b{end}' to compile, but it did not: unexpected character: e"
+word-boundary-special/word-start-unicode-070,error,"expected '\b{start}' to compile, but it did not: unexpected character 's'"
+word-boundary-special/word-start-unicode-080,error,"expected '\b{start}' to compile, but it did not: unexpected character 's'"
+word-boundary-special/word-start-unicode-090,error,"expected '\b{start}' to compile, but it did not: unexpected character 's'"
+word-boundary-special/word-start-unicode-110,error,"expected '\b{start}' to compile, but it did not: unexpected character 's'"
+word-boundary-special/word-end-unicode-010,error,"expected '\b{end}' to compile, but it did not: unexpected character 'e'"
+word-boundary-special/word-end-unicode-020,error,"expected '\b{end}' to compile, but it did not: unexpected character 'e'"
+word-boundary-special/word-end-unicode-030,error,"expected '\b{end}' to compile, but it did not: unexpected character 'e'"
+word-boundary-special/word-end-unicode-040,error,"expected '\b{end}' to compile, but it did not: unexpected character 'e'"
+word-boundary-special/word-end-unicode-050,error,"expected '\b{end}' to compile, but it did not: unexpected character 'e'"
+word-boundary-special/word-end-unicode-060,error,"expected '\b{end}' to compile, but it did not: unexpected character 'e'"
 word-boundary-special/word-end-unicode-060-bounds,unsupported,
-word-boundary-special/word-end-unicode-070,error,"expected '\b{end}' to compile, but it did not: unexpected character: e"
-word-boundary-special/word-end-unicode-080,error,"expected '\b{end}' to compile, but it did not: unexpected character: e"
-word-boundary-special/word-end-unicode-090,error,"expected '\b{end}' to compile, but it did not: unexpected character: e"
-word-boundary-special/word-end-unicode-110,error,"expected '\b{end}' to compile, but it did not: unexpected character: e"
+word-boundary-special/word-end-unicode-070,error,"expected '\b{end}' to compile, but it did not: unexpected character 'e'"
+word-boundary-special/word-end-unicode-080,error,"expected '\b{end}' to compile, but it did not: unexpected character 'e'"
+word-boundary-special/word-end-unicode-090,error,"expected '\b{end}' to compile, but it did not: unexpected character 'e'"
+word-boundary-special/word-end-unicode-110,error,"expected '\b{end}' to compile, but it did not: unexpected character 'e'"
 word-boundary-special/word-start-half-ascii-010,unsupported,
 word-boundary-special/word-start-half-ascii-020,unsupported,
 word-boundary-special/word-start-half-ascii-030,unsupported,
@@ -710,28 +787,28 @@ word-boundary-special/word-end-half-ascii-070,unsupported,
 word-boundary-special/word-end-half-ascii-080,unsupported,
 word-boundary-special/word-end-half-ascii-090,unsupported,
 word-boundary-special/word-end-half-ascii-110,unsupported,
-word-boundary-special/word-start-half-unicode-010,error,"expected '\b{start-half}' to compile, but it did not: unexpected character: s"
-word-boundary-special/word-start-half-unicode-020,error,"expected '\b{start-half}' to compile, but it did not: unexpected character: s"
-word-boundary-special/word-start-half-unicode-030,error,"expected '\b{start-half}' to compile, but it did not: unexpected character: s"
-word-boundary-special/word-start-half-unicode-040,error,"expected '\b{start-half}' to compile, but it did not: unexpected character: s"
-word-boundary-special/word-start-half-unicode-050,error,"expected '\b{start-half}' to compile, but it did not: unexpected character: s"
-word-boundary-special/word-start-half-unicode-060,error,"expected '\b{start-half}' to compile, but it did not: unexpected character: s"
+word-boundary-special/word-start-half-unicode-010,error,"expected '\b{start-half}' to compile, but it did not: unexpected character 's'"
+word-boundary-special/word-start-half-unicode-020,error,"expected '\b{start-half}' to compile, but it did not: unexpected character 's'"
+word-boundary-special/word-start-half-unicode-030,error,"expected '\b{start-half}' to compile, but it did not: unexpected character 's'"
+word-boundary-special/word-start-half-unicode-040,error,"expected '\b{start-half}' to compile, but it did not: unexpected character 's'"
+word-boundary-special/word-start-half-unicode-050,error,"expected '\b{start-half}' to compile, but it did not: unexpected character 's'"
+word-boundary-special/word-start-half-unicode-060,error,"expected '\b{start-half}' to compile, but it did not: unexpected character 's'"
 word-boundary-special/word-start-half-unicode-060-bounds,unsupported,
-word-boundary-special/word-start-half-unicode-070,error,"expected '\b{start-half}' to compile, but it did not: unexpected character: s"
-word-boundary-special/word-start-half-unicode-080,error,"expected '\b{start-half}' to compile, but it did not: unexpected character: s"
-word-boundary-special/word-start-half-unicode-090,error,"expected '\b{start-half}' to compile, but it did not: unexpected character: s"
-word-boundary-special/word-start-half-unicode-110,error,"expected '\b{start-half}' to compile, but it did not: unexpected character: s"
-word-boundary-special/word-end-half-unicode-010,error,"expected '\b{end-half}' to compile, but it did not: unexpected character: e"
-word-boundary-special/word-end-half-unicode-020,error,"expected '\b{end-half}' to compile, but it did not: unexpected character: e"
-word-boundary-special/word-end-half-unicode-030,error,"expected '\b{end-half}' to compile, but it did not: unexpected character: e"
-word-boundary-special/word-end-half-unicode-040,error,"expected '\b{end-half}' to compile, but it did not: unexpected character: e"
-word-boundary-special/word-end-half-unicode-050,error,"expected '\b{end-half}' to compile, but it did not: unexpected character: e"
-word-boundary-special/word-end-half-unicode-060,error,"expected '\b{end-half}' to compile, but it did not: unexpected character: e"
+word-boundary-special/word-start-half-unicode-070,error,"expected '\b{start-half}' to compile, but it did not: unexpected character 's'"
+word-boundary-special/word-start-half-unicode-080,error,"expected '\b{start-half}' to compile, but it did not: unexpected character 's'"
+word-boundary-special/word-start-half-unicode-090,error,"expected '\b{start-half}' to compile, but it did not: unexpected character 's'"
+word-boundary-special/word-start-half-unicode-110,error,"expected '\b{start-half}' to compile, but it did not: unexpected character 's'"
+word-boundary-special/word-end-half-unicode-010,error,"expected '\b{end-half}' to compile, but it did not: unexpected character 'e'"
+word-boundary-special/word-end-half-unicode-020,error,"expected '\b{end-half}' to compile, but it did not: unexpected character 'e'"
+word-boundary-special/word-end-half-unicode-030,error,"expected '\b{end-half}' to compile, but it did not: unexpected character 'e'"
+word-boundary-special/word-end-half-unicode-040,error,"expected '\b{end-half}' to compile, but it did not: unexpected character 'e'"
+word-boundary-special/word-end-half-unicode-050,error,"expected '\b{end-half}' to compile, but it did not: unexpected character 'e'"
+word-boundary-special/word-end-half-unicode-060,error,"expected '\b{end-half}' to compile, but it did not: unexpected character 'e'"
 word-boundary-special/word-end-half-unicode-060-bounds,unsupported,
-word-boundary-special/word-end-half-unicode-070,error,"expected '\b{end-half}' to compile, but it did not: unexpected character: e"
-word-boundary-special/word-end-half-unicode-080,error,"expected '\b{end-half}' to compile, but it did not: unexpected character: e"
-word-boundary-special/word-end-half-unicode-090,error,"expected '\b{end-half}' to compile, but it did not: unexpected character: e"
-word-boundary-special/word-end-half-unicode-110,error,"expected '\b{end-half}' to compile, but it did not: unexpected character: e"
+word-boundary-special/word-end-half-unicode-070,error,"expected '\b{end-half}' to compile, but it did not: unexpected character 'e'"
+word-boundary-special/word-end-half-unicode-080,error,"expected '\b{end-half}' to compile, but it did not: unexpected character 'e'"
+word-boundary-special/word-end-half-unicode-090,error,"expected '\b{end-half}' to compile, but it did not: unexpected character 'e'"
+word-boundary-special/word-end-half-unicode-110,error,"expected '\b{end-half}' to compile, but it did not: unexpected character 'e'"
 word-boundary-special/word-start-half-ascii-carriage,unsupported,
 word-boundary-special/word-start-half-ascii-linefeed,unsupported,
 word-boundary-special/word-start-half-ascii-customlineterm,unsupported,
@@ -763,18 +840,18 @@ word-boundary/wb25,unsupported,
 word-boundary/wb26,unsupported,
 word-boundary/wb27,unsupported,
 word-boundary/wb28,unsupported,
-word-boundary/wb29,error,"expected '(?-u:\b).$' to compile, but it did not: unexpected character: ?"
+word-boundary/wb29,error,"expected '(?-u:\b).$' to compile, but it did not: unexpected character '?'"
 word-boundary/wb30,unsupported,
 word-boundary/wb31,unsupported,
 word-boundary/wb32,unsupported,
 word-boundary/wb33,unsupported,
-word-boundary/wb34,error,"expected '^(?-u:\b).$' to compile, but it did not: unexpected character: ?"
-word-boundary/wb35,error,"expected '^(?-u:\b).(?-u:\b)$' to compile, but it did not: unexpected character: ?"
+word-boundary/wb34,error,"expected '^(?-u:\b).$' to compile, but it did not: unexpected character '?'"
+word-boundary/wb35,error,"expected '^(?-u:\b).(?-u:\b)$' to compile, but it did not: unexpected character '?'"
 word-boundary/wb36,unsupported,
-word-boundary/wb37,error,"expected '^^^^^(?-u:\b).$$$$$' to compile, but it did not: unexpected character: ?"
+word-boundary/wb37,error,"expected '^^^^^(?-u:\b).$$$$$' to compile, but it did not: unexpected character '?'"
 word-boundary/wb38,unsupported,
-word-boundary/wb39,error,"expected '^^^^^(?-u:\b\b\b).(?-u:\b\b\b)$$$$$' to compile, but it did not: unexpected character: ?"
-word-boundary/wb40,error,"expected '(?-u:\b).+(?-u:\b)' to compile, but it did not: unexpected character: ?"
+word-boundary/wb39,error,"expected '^^^^^(?-u:\b\b\b).(?-u:\b\b\b)$$$$$' to compile, but it did not: unexpected character '?'"
+word-boundary/wb40,error,"expected '(?-u:\b).+(?-u:\b)' to compile, but it did not: unexpected character '?'"
 word-boundary/wb41,unsupported,
 word-boundary/wb42,unsupported,
 word-boundary/wb43,unsupported,

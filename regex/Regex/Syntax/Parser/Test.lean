@@ -255,4 +255,32 @@ private def test (input : String) (expected : Ast) : Bool :=
 #guard parseAst "\\u{D800}" = .error (.invalidCodePoint 0xD800)
 #guard parseAst "\\u{DFFF}" = .error (.invalidCodePoint 0xDFFF)
 
+namespace ErrorMessage
+
+private def message (input : String) : Option String :=
+  match parseAst input with
+  | .error e => some (toString e)
+  | .ok _ => none
+
+private def messageHas (input needle : String) : Bool :=
+  match message input with
+  | .some m => m.contains needle
+  | .none => false
+
+#guard messageHas "\\q" "unexpected escaped character '\\q'"
+#guard messageHas "\\q" "hint: valid escapes are"
+#guard messageHas "(" "unexpected end of input"
+#guard messageHas "(" "missing its closing bracket"
+#guard messageHas "*a" "unexpected trailing input"
+#guard messageHas "[z-a]" "invalid range: 'z'-'a'"
+#guard messageHas "[z-a]" "swap them"
+#guard messageHas "a{5,3}" "invalid repetition: 5..3"
+#guard messageHas "a{5,3}" "write the smaller number first"
+#guard messageHas "[[:alpha:]]" "POSIX classes"
+#guard messageHas "\\u{110000}" "invalid code point: 1114112"
+#guard messageHas "\\u{1234567}" "too many hex digits: 7"
+#guard messageHas "\\u{1234567}" "at most 6 hex digits"
+
+end ErrorMessage
+
 end Regex.Syntax.Parser.Test
