@@ -1,0 +1,18 @@
+name = "RegexCorrectnessVibe"
+version = "0.1.0"
+defaultTargets = ["RegexCorrectnessVibe", "RegexCorrectnessVibeTests"]
+
+[leanOptions]
+autoImplicit = false
+backward.isDefEq.respectTransparency = false
+
+[[require]]
+name = "RegexCorrectness"
+path = "../correctness"
+
+[[lean_lib]]
+name = "RegexCorrectnessVibe"
+
+[[lean_lib]]
+name = "RegexCorrectnessVibeTests"
+roots = ["RegexCorrectnessVibe.LindenTest"]
