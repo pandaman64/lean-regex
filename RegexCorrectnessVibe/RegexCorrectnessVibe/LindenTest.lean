@@ -233,7 +233,6 @@ example :
       Regex.Data.Expr.Fixed.observeVM e s.endPos [0, 1] == expected do
     throw (IO.userError "end-of-input epsilon closure did not preserve capture slots")
 
-#print axioms Regex.Data.Expr.Ordered.fixed_captureAnchored_end_eq_first
 private def anchoredEndpoint (e : Regex.Data.Expr) {s : String} (p : s.Pos) : Option Nat :=
   (Regex.VM.captureAnchoredWithEnd (Regex.HistoryStrategy s) (Regex.NFA.compile e)
     Regex.NFA.compile_wf p).map fun result => result.1.offset.byteIdx
@@ -249,7 +248,6 @@ private def anchoredEndpoint (e : Regex.Data.Expr) {s : String} (p : s.Pos) : Op
 #print axioms Regex.Data.Expr.Fixed.observeVMWithEnd_eq_observe
 #print axioms Regex.Data.Expr.Ordered.ClosureBatch.preserves_resume
 #print axioms Regex.Data.Expr.Ordered.ClosureBatch.preserves_first
-#print axioms Regex.Data.Expr.Ordered.fixed_captureAnchored_end_eq_first_of_noChoice
 #print axioms Regex.Data.Expr.Ordered.firstThread_drop_later
 #print axioms Regex.Data.Expr.Fixed.star_tree_eq_optional_plus
 #print axioms captures_of_leaf

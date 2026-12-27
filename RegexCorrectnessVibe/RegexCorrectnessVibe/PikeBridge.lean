@@ -32,25 +32,6 @@ theorem fixed_captureAnchoredWithEnd_eq_first {s : String} (e : Expr.Fixed.Term)
   · exact Nat.le_refl _
   · simp [budget, Nat.add_mul, Nat.add_assoc]
 
-/-- EOF specialization, stated using the original endpoint-free driver. -/
-theorem fixed_captureAnchored_end_eq_first {s : String} (e : Expr.Fixed.Term) :
-    (Expr.Fixed.searchTree e s.endPos).first =
-      ((Regex.VM.captureAnchored (HistoryStrategy s) (Expr.Fixed.compile e)
-        (Expr.Fixed.compile_wf e) s.endPos).map fun h => (s.endPos, historySlots h)) := by
-  have h := fixed_captureAnchoredWithEnd_eq_first e s.endPos
-  rw [Regex.VM.captureAnchoredWithEnd_at_end] at h
-  rw [← h]
-  cases Regex.VM.captureAnchored (HistoryStrategy s) (Expr.Fixed.compile e) (Expr.Fixed.compile_wf e)
-    s.endPos <;> rfl
-
-/-- Compatibility with the earlier split-free statement. -/
-theorem fixed_captureAnchored_end_eq_first_of_noChoice {s : String} (e : Expr.Fixed.Term)
-    (_noChoice : ∀ (i l r : Nat), (Expr.Fixed.graph e).code[i]? ≠ some (.choice l r)) :
-    (Expr.Fixed.searchTree e s.endPos).first =
-      ((Regex.VM.captureAnchored (HistoryStrategy s) (Expr.Fixed.compile e)
-        (Expr.Fixed.compile_wf e) s.endPos).map fun h => (s.endPos, historySlots h)) :=
-  fixed_captureAnchored_end_eq_first e
-
 end Regex.Data.Expr.Ordered
 
 namespace Regex.Data.Expr.Fixed

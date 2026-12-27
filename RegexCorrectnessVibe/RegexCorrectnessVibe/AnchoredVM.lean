@@ -75,15 +75,6 @@ theorem captureAnchoredWithEnd_erase {s : String} (σ : Strategy s) (nfa : NFA)
   rw [captureAnchoredWithEnd_go_erase]
   cases matched <;> rfl
 
-/-- At end of input, any winning candidate ends at the supplied position. -/
-theorem captureAnchoredWithEnd_at_end {s : String} (σ : Strategy s) (nfa : NFA)
-    (wf : nfa.WellFormed) : captureAnchoredWithEnd σ nfa wf s.endPos =
-      (captureAnchored σ nfa wf s.endPos).map (s.endPos, ·) := by
-  unfold captureAnchoredWithEnd captureAnchored
-  dsimp only
-  rw [captureAnchoredWithEnd.go, captureAnchored.go]
-  simp
-
 end Regex.VM
 
 namespace Regex.Data.Expr.Linden
