@@ -1,7 +1,7 @@
 import Regex
 import Regex.Syntax.Parser
 import RegexCorrectnessVibe.AnchoredVM
-import RegexCorrectnessVibe.RepeatTreeEq
+import RegexCorrectnessVibe.PikeBridge
 import RegexCorrectnessVibe.LindenCorrespondence
 
 open Regex.Data
@@ -212,6 +212,26 @@ private def compareTree {s : String} (slots : Nat) :
             count := count + 1
   IO.println s!"{count} whole-tree comparisons agree"
 
+-- Equal (pc, position) need not have equal standalone suffixes when the
+-- path-local visited sets differ. A global proof needs a frontier invariant.
+example :
+    let code : Array Regex.Data.Expr.Ordered.Control := #[.jump 1, .accept]
+    let slots : Regex.Data.Expr.Ordered.Slots "" := fun _ => none
+    (Regex.Data.Expr.Ordered.explore code 2 0 "".endPos [] slots).first.isSome = true ∧
+      (Regex.Data.Expr.Ordered.explore code 2 0 "".endPos [1] slots).first.isSome = false := by
+  decide
+
+#eval show IO Unit from do
+  let s := "é"
+  let e : Regex.Data.Expr.Fixed.Term := .concat (.atom (.anchor .eos))
+    (.group 0 (.group 1 (.atom .epsilon)))
+  let expected : Observation := some (2, [some (2, 2), some (2, 2)])
+  unless Regex.Data.Expr.Fixed.observe e s.endPos [0, 1] == expected &&
+      Regex.Data.Expr.Fixed.observeVM e s.endPos [0, 1] == expected do
+    throw (IO.userError "end-of-input epsilon closure did not preserve capture slots")
+
+#print axioms Regex.Data.Expr.Ordered.fixed_captureAnchored_end_eq_first_of_noChoice
+#print axioms Regex.Data.Expr.Ordered.firstThread_drop_later
 #print axioms Regex.Data.Expr.Fixed.star_tree_eq_optional_plus
 #print axioms captures_of_leaf
 #print axioms projects_iff_captures

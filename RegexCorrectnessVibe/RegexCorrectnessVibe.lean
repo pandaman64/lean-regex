@@ -4,4 +4,4 @@ public import RegexCorrectnessVibe.Linden
 public import RegexCorrectnessVibe.LindenCorrespondence
 public import RegexCorrectnessVibe.AnchoredVM
 public import RegexCorrectnessVibe.OrderedCompile
-public import RegexCorrectnessVibe.RepeatTreeEq
+public import RegexCorrectnessVibe.PikeBridge

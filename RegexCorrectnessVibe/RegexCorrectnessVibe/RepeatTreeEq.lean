@@ -382,7 +382,7 @@ private def core (greedy : Bool) (e : Term) : Graph :=
   let body := lower #[.accept, .reject] 1 e
   { body with code := body.code.setIfInBounds 1 (choose greedy body.entry 0) }
 
-private theorem closed_fromNFA {nfa : Regex.NFA} (wf : nfa.WellFormed) :
+theorem closed_fromNFA {nfa : Regex.NFA} (wf : nfa.WellFormed) :
     Closed (fromNFA nfa).code := by
   intro i node h
   have hget : (nfa.nodes.map fromNode)[i]? = some node := h
