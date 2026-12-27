@@ -1,7 +1,7 @@
 import Regex
 import Regex.Syntax.Parser
 import RegexCorrectnessVibe.AnchoredVM
-import RegexCorrectnessVibe.OrderedCompile
+import RegexCorrectnessVibe.FixedProof
 import RegexCorrectnessVibe.LindenCorrespondence
 
 open Regex.Data
@@ -122,6 +122,7 @@ private def starts (s : String) : List s.Pos := go s.startPos where
   let bodies := atoms ++ (atoms.flatMap fun l => atoms.map fun r => s!"({l}|{r})")
   let haystacks := ["", "a", "b", "é", "aa", "ab", "ba", "aab", "éab"]
   let mut count := 0
+  let mut fixedCount := 0
   for body in bodies do
     for inner in ["*", "*?", "+"] do
       for outer in ["", "*", "*?"] do
@@ -129,6 +130,8 @@ private def starts (s : String) : List s.Pos := go s.startPos where
           let pattern := s!"(({body}){inner}){outer}{suffix}"
           let .ok e := Regex.Syntax.Parser.parse pattern
             | throw (IO.userError s!"failed to parse generated pattern {pattern}")
+          let .ok fixed := Regex.Data.Expr.Fixed.parse pattern
+            | throw (IO.userError s!"failed to lower generated pattern {pattern}")
           let tags := List.range (captureBound e)
           for hay in haystacks do
             for p in starts hay do
@@ -137,10 +140,53 @@ private def starts (s : String) : List s.Pos := go s.startPos where
               unless spec == vm do
                 throw (IO.userError s!"{pattern} on {repr hay} at {p.offset.byteIdx}: spec {repr spec}; VM {repr vm}")
               count := count + 1
-  IO.println s!"{count} anchored observations agree"
+              let fixedSpec := Regex.Data.Expr.Fixed.observe fixed p tags
+              let fixedVM := Regex.Data.Expr.Fixed.observeVM fixed p tags
+              unless fixedSpec == fixedVM do
+                throw (IO.userError s!"fixed {pattern} on {repr hay} at {p.offset.byteIdx}: spec {repr fixedSpec}; VM {repr fixedVM}")
+              fixedCount := fixedCount + 1
+  IO.println s!"{count} legacy and {fixedCount} fixed anchored observations agree"
+
+private def expectFixed (pattern hay : String) (expected : Observation) : IO Unit := do
+  let e ← IO.ofExcept (Regex.Data.Expr.Fixed.parse pattern |>.mapError toString)
+  let tags := List.range (Regex.Data.Expr.Fixed.bound e)
+  let spec := Regex.Data.Expr.Fixed.observe e hay.startPos tags
+  let vm := Regex.Data.Expr.Fixed.observeVM e hay.startPos tags
+  unless spec == expected && vm == expected do
+    throw (IO.userError s!"fixed {pattern} on {repr hay}: expected {repr expected}; spec {repr spec}; VM {repr vm}")
+
+#eval show IO Unit from do
+  expectFixed "(((b|(a*?)))+)*" "ba"
+    (some (2, [some (0, 2), some (0, 2), some (1, 2), some (1, 2), some (1, 2)]))
+  expectFixed "^(a|$)+$" "a" (some (1, [some (0, 1), some (0, 1)]))
+  expectFixed "^(a|$)(a|$)*$" "a" (some (1, [some (0, 1), some (0, 1), some (1, 1)]))
+  expectFixed "^(a|$){1,}$" "a" (some (1, [some (0, 1), some (0, 1)]))
+  expectFixed "^(a|$){2,}$" "a" (some (1, [some (0, 1), some (1, 1)]))
+  expectFixed "()+" "" (some (0, [some (0, 0), some (0, 0)]))
+  expectFixed "a+?" "aa" (some (1, [some (0, 1)]))
+  expectFixed "^(|a)+?b$" "ab" (some (2, [some (0, 2), some (0, 1)]))
+  expectFixed "^(|a){2,}?b$" "ab" (some (2, [some (0, 2), some (0, 1)]))
+  expectFixed "^(|a){2,}?b$" "b" (some (1, [some (0, 1), some (0, 0)]))
+
+-- The compiler theorem starts after parsing. Check the unchanged lowering
+-- and capture numbering on finite repeats and inline flag scopes separately.
+#eval show IO Unit from do
+  for (pattern, hay) in [("(a){0,2}?", "aaa"), ("(a){1,2}?", "aaa"),
+      ("^(?i:(a){2})(b)?$", "Aa"), ("^(?i:(a){2})(b)?$", "AaB"),
+      ("^((a)?){2}$", "a")] do
+    let .ok legacy := Regex.Syntax.Parser.parse pattern
+      | throw (IO.userError s!"failed to parse parity pattern {pattern}")
+    let fixed ← IO.ofExcept (Regex.Data.Expr.Fixed.parse pattern |>.mapError toString)
+    let tags := List.range (captureBound legacy)
+    let expected := observeAnchored legacy hay.startPos tags
+    unless Regex.Data.Expr.Fixed.bound fixed == captureBound legacy &&
+        Regex.Data.Expr.Fixed.observeVM fixed hay.startPos tags == expected do
+      throw (IO.userError s!"parser parity: {pattern} on {repr hay}")
 
 #print axioms captures_of_leaf
 #print axioms projects_iff_captures
 #print axioms endpoints_iff_captures
 #print axioms keep_iff_old_mem
 #print axioms Regex.Data.Expr.Ordered.graph_eq_compile
+#print axioms Regex.Data.Expr.Fixed.graph_eq_compile
+#print axioms Regex.Data.Expr.Fixed.compile_wf

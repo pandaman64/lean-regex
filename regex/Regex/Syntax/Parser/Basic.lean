@@ -1,6 +1,6 @@
 module
 
-import Regex.Syntax.Ast
+public import Regex.Syntax.Ast
 import Regex.Syntax.Parser.Combinators
 public import Regex.Syntax.Parser.Error
 public import Regex.Data.Expr
@@ -355,7 +355,8 @@ end
 public structure ParseOption where
   caseInsensitive : Bool := false
 
-def parseAst (input : String) : Except Error Ast :=
+/-- Parse without lowering quantifiers to the compatibility `Expr` representation. -/
+public def parseAst (input : String) : Except Error Ast :=
   regex input.startPos
   |>.complete .expectedEof
   |>.toExcept

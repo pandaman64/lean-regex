@@ -5,6 +5,7 @@ import all Regex.NFA.Compile.Basic
 public import RegexCorrectnessVibe.Ordered
 public import Regex.NFA.Compile
 
+@[expose]
 public section
 
 namespace Regex.Data.Expr.Ordered

@@ -20,6 +20,12 @@ lake build --wfail
 - The initial local rule (`observeLocal`) accepts an empty first iteration but disallows subsequent empty iterations. It disagrees with the VM on `(((b|(a*?)))+)*` and `ba`: both end at byte 2, but the VM writes `(2, 2)` to the inner captures where the local model leaves `(1, 2)`. This regression is retained alongside the differential tests for ordered control search.
 - Still open: prove ordered DFS and the anchored PikeVM produce the same first match and captures for all inputs, including the justification for cross-thread deduplication and the DFS budget. No theorem about unanchored search or Rust compatibility is claimed.
 
+## Opt-in compiler with shared mandatory repeats
+
+`Fixed.parse` keeps quantifiers until the experimental `Fixed.compile` stage. `e+` enters a shared body directly; its continuation is the ordered loop branch, not a separate compilation of `e*`. For `{n,}` with `n ≥ 1`, only the last mandatory copy is reused by the loop; bounded-repeat lowering is unchanged. An explicit `e · e*` still has two bodies. `parseAst` is exposed to reuse the existing frontend; the shipped `Regex.parse`/`re!` still select the old compiler.
+
+`Fixed.compile_wf` proves that the emitted NFA is well formed. `Fixed.graph_eq_compile` proves that the independent ordered model and this compiler agree on the entry, instructions, and priority order, for every corrected intermediate term. The same anchored VM harness runs the fixed NFA. On `(((b|(a*?)))+)*` and `ba`, the fixed model and VM return group 1 `ba` and groups 2–4 `a`, matching the pinned `regex` and `regex-lite` probes. The differential suite checks both lowerings separately; these tests are not the still-open ordered DFS versus PikeVM theorem.
+
 ## Original Linden verdict: PARTIAL
 
 The port and bridge are viable: the sets of possible match ranges agree with `Expr.Captures` and the projected capture histories agree on the progress-safe fragment. Do not use this tree unchanged as a Rust oracle. Specify Rust's nullable-loop behavior separately before attempting a theorem that the existing PikeVM returns the first successful leaf. No proof of priority equality with PikeVM or equivalence to Warblre is claimed. This prototype is a semantic reference and can build exponentially large trees; it is not a replacement engine.
