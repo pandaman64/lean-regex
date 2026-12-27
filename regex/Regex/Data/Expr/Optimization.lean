@@ -13,7 +13,7 @@ public def nullOnly (expr : Expr) : Bool :=
   | .group _ e => e.nullOnly
   | .concat e₁ e₂ => e₁.nullOnly && e₂.nullOnly
   | .alternate e₁ e₂ => e₁.nullOnly && e₂.nullOnly
-  | .star _ e => e.nullOnly
+  | .loop _ _ e => e.nullOnly
 
 public def firstChars (maxSize : Nat) (expr : Expr) : Option (HashSet Char) := do
   let cs ← match expr with
@@ -26,7 +26,8 @@ public def firstChars (maxSize : Nat) (expr : Expr) : Option (HashSet Char) := d
       let cs₁ ← e₁.firstChars maxSize
       let cs₂ ← e₂.firstChars maxSize
       return cs₁.union cs₂
-    | .star _ _ => .none
+    | .loop required _ e =>
+      if required && !e.nullOnly then e.firstChars maxSize else .none
   guard (cs.size ≤ maxSize)
   return cs
 

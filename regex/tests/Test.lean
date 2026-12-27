@@ -96,6 +96,21 @@ def non_greedy_word_boundary := re! r##"\b\w+?\b"##
   cg #[.some 4, .some 5]
 ]
 
+-- These ranges are also checked against rust/regex 1.13.2.
+#guard (re! r##"(((b|(a*?)))+)*"##).capture "ba" =
+  .some (cg #[some 0, some 2, some 0, some 2, some 1, some 2, some 1, some 2, some 1, some 2])
+#guard (re! r##"((b|(a*?)))+"##).capture "baa" =
+  .some (cg #[some 0, some 2, some 1, some 2, some 1, some 2, some 1, some 2])
+#guard (re! r##"(b|(a*?))+b"##).capture "aab" =
+  .some (cg #[some 0, some 3, some 0, some 2, some 0, some 2])
+#guard (re! r##"(|a)+"##).capture "a" = .some (cg #[some 0, some 0, some 0, some 0])
+#guard (re! r##"((a?)){2,}?b"##).capture "ab" =
+  .some (cg #[some 0, some 2, some 1, some 1, some 1, some 1])
+#guard (re! r##"(a){0,2}?"##).capture "aa" = .some (cg #[some 0, some 0, none, none])
+#guard (re! r##"(a){0,2}?b"##).capture "aab" = .some (cg #[some 0, some 3, some 1, some 2])
+#guard (re! r##"(é){0,2}?b"##).capture "ééb" = .some (cg #[some 0, some 5, some 2, some 4])
+#guard (re! r##"((a)|b){0,2}"##).capture "ab" = .some (cg #[some 0, some 2, some 1, some 2, some 0, some 1])
+
 end Priority
 
 namespace Comparison

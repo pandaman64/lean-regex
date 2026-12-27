@@ -74,12 +74,16 @@ inductive IsValid {s : String} : List Action → Pos s → GroupMap s → Backtr
   | concat {e₁ e₂ : Expr} {as : List Action} {p : Pos s} {gs : GroupMap s} {t : BacktrackingTree}
     (h : IsValid (.expr e₁ :: .expr e₂ :: as) p gs t) :
     IsValid (.expr (.concat e₁ e₂) :: as) p gs t
+  | loopRequired {greedy : Bool} {e : Expr} {as : List Action} {p : Pos s} {gs : GroupMap s}
+    {t : BacktrackingTree}
+    (h : IsValid (.expr e :: .expr (.loop false greedy e) :: as) p gs t) :
+    IsValid (.expr (.loop true greedy e) :: as) p gs t
   -- TODO: empty checking
-  | star {greedy : Bool} {e : Expr} {as : List Action} {p : Pos s} {gs : GroupMap s}
+  | loopOptional {greedy : Bool} {e : Expr} {as : List Action} {p : Pos s} {gs : GroupMap s}
     {tLoop tExit : BacktrackingTree}
-    (h₁ : IsValid (.expr e :: .expr (.star greedy e) :: as) p gs tLoop)
+    (h₁ : IsValid (.expr e :: .expr (.loop false greedy e) :: as) p gs tLoop)
     (h₂ : IsValid as p gs tExit) :
-    IsValid (.expr (.star greedy e) :: as) p gs
+    IsValid (.expr (.loop false greedy e) :: as) p gs
       (if greedy then .choice tLoop tExit else .choice tExit tLoop)
 
 theorem deterministic_isValid {s : String} {as : List Action} {p : Pos s} {gs : GroupMap s} {t₁ t₂ : BacktrackingTree}

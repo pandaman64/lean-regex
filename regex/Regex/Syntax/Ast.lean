@@ -33,20 +33,22 @@ where
     | 0 => accum
     | n + 1 => go (.concat accum e) n
 
+/-- Each optional copy can exit the whole repetition, not just skip itself. -/
+private def repeatUpTo (e : Expr) (greedy : Bool) : Nat → Expr
+  | 0 => .epsilon
+  | n + 1 =>
+    let more := if n == 0 then e else .concat e (repeatUpTo e greedy n)
+    if greedy then .alternate more .epsilon else .alternate .epsilon more
+
 def applyRepetitions (min : Nat) (max : Option Nat) (greedy : Bool) (e : Expr) : Expr :=
   match min, max with
-  | 0, .some 1 => if greedy then .alternate e .epsilon else .alternate .epsilon e
-  | 0, .none => .star greedy e
-  | 1, .none => .concat e (.star greedy e)
-  | min, .none => .concat (repeatConcat e min) (.star greedy e)
-  | 0, .some max =>
-    if max == 0 then .epsilon
-    else repeatConcat (.alternate e .epsilon) max
+  | 0, .none => .loop false greedy e
+  | 1, .none => .loop true greedy e
+  | n + 2, .none => .concat (repeatConcat e (n + 1)) (.loop true greedy e)
+  | 0, .some max => repeatUpTo e greedy max
   | min, .some max =>
     if min == max then repeatConcat e min
-    else
-      let e' := if greedy then .alternate e .epsilon else .alternate .epsilon e
-      .concat (repeatConcat e min) (repeatConcat e' (max - min))
+    else .concat (repeatConcat e min) (repeatUpTo e greedy (max - min))
 
 def charToCaseInsensitive (c : Char) : Expr :=
   let (rep, equivChars) := Regex.Unicode.getCaseFoldEquivChars c

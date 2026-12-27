@@ -10,7 +10,7 @@ namespace Regex.NFA.Compile.ProofData.Star
 variable [Star]
 
 /--
-Consider `nfa' := nfa.pushRegex next (.star greedy e)`. When there is a path in `nfa'` from `nfaExpr.start` to `next`,
+Consider `nfa' := nfa.pushRegex next (.loop required greedy e)`. When there is a path in `nfa'` from `nfaExpr.start` to `next`,
 it must have looped `nfaExpr` before `n` times, followed by the last step from `nfa.size` to `next`.
 
 A `Loop` term corresponds to such a loop. The `last` variant corresponds to the last step,
@@ -99,15 +99,21 @@ theorem Loop.introAux {s : String} {pos pos' : Pos s} {i j update}
         have := Path.more step path'
         exact ⟨posm, update₁ ::ₒ update₃, update₄, .more step path', loop', by simp [equ]⟩
 
+/-- A path from the repeat's body contains a first iteration, regardless of the entry node. -/
+public theorem Loop.firstIteration {s : String} {pos pos' : Pos s} {update}
+  (wf : nfa.WellFormed) (next_lt : next < nfa.size)
+  (path : nfa'.Path nfa.size nfaExpr.start pos next pos' update) :
+  ∃ posm update₁ update₂,
+    nfa'.Path nfaPlaceholder.size nfaExpr.start pos nfaPlaceholder.start posm update₁ ∧
+    Loop posm pos' update₂ ∧ update = update₁ ++ update₂ := by
+  have loop := introAux (by grind) wf next_lt rfl path
+  simpa only [show nfaExpr.start ≠ nfa.size by grind, ↓reduceIte] using loop
+
 public theorem Loop.intro {s : String} {pos pos' : Pos s} {update}
   (wf : nfa.WellFormed) (next_lt : next < nfa.size)
   (path : nfa'.Path nfa.size nfaExpr.start pos next pos' update) :
   Loop pos pos' update := by
-  have loop := introAux (by grind) wf next_lt rfl path
-  split at loop
-  next => grind
-  next =>
-    obtain ⟨posm, update₁, update₂, path', loop', equ⟩ := loop
-    exact equ ▸ Loop.loop path' loop'
+  obtain ⟨_, _, _, path', loop', rfl⟩ := firstIteration wf next_lt path
+  exact Loop.loop path' loop'
 
 end Regex.NFA.Compile.ProofData.Star

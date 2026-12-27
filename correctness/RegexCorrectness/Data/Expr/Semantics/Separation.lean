@@ -17,14 +17,14 @@ def tags : Expr → Finset Nat
 | .group tag e => {tag} ∪ e.tags
 | .alternate e₁ e₂ => e₁.tags ∪ e₂.tags
 | .concat e₁ e₂ => e₁.tags ∪ e₂.tags
-| .star _greedy e => e.tags
+| .loop _required _greedy e => e.tags
 
 def Disjoint : Expr → Prop
 | .empty | .epsilon | .anchor _ | .char _ | .classes _ => True
 | .group tag e => tag ∉ e.tags ∧ e.Disjoint
 | .alternate e₁ e₂ => e₁.Disjoint ∧ e₂.Disjoint
 | .concat e₁ e₂ => e₁.Disjoint ∧ e₂.Disjoint
-| .star _greedy e => e.Disjoint
+| .loop _required _greedy e => e.Disjoint
 
 theorem Captures.mem_tags_of_mem_groups {e : Expr} {s} {p p' : Pos s} {groups} (c : e.Captures p p' groups) :
   ∀ tag first last, (tag, first, last) ∈ groups → tag ∈ e.tags := by
@@ -46,8 +46,8 @@ theorem Captures.mem_tags_of_mem_groups {e : Expr} {s} {p p' : Pos s} {groups} (
     cases mem with
     | inl mem₁ => simp [tags, ih₁ mem₁]
     | inr mem₂ => simp [tags, ih₂ mem₂]
-  | starEpsilon => simp at mem
-  | starConcat _ _ ih₁ ih₂ =>
+  | loopEpsilon => simp at mem
+  | loopConcat _ _ ih₁ ih₂ =>
     simp at mem
     cases mem with
     | inl mem₁ => simp [tags, ih₁ mem₁]

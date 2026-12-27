@@ -84,13 +84,13 @@ theorem path_of_captures.concat {pos'' e₁ e₂ groups₁ groups₂} (eq : nfa.
     (pd.path_start_iff wf next_lt).mpr ⟨pos', update₁, update₂, rfl, path₁, path₂⟩
   ⟩
 
-theorem path_of_captures.starConcat {pos'' greedy e groups₁ groups₂} (eq : nfa.pushRegex next (.star greedy e) = result)
+theorem path_of_captures.loopConcat {pos'' required greedy e groups₁ groups₂} (eq : nfa.pushRegex next (.loop required greedy e) = result)
   (wf : nfa.WellFormed) (next_lt : next < nfa.size)
   (ih₁ : ∀ {nfa : NFA} {next result}, nfa.pushRegex next e = result →
     nfa.WellFormed →
     next < nfa.size →
     ∃ update, EquivUpdate groups₁ update ∧ result.Path nfa.size result.start pos next pos' update)
-  (ih₂ : ∀ {nfa : NFA} {next result}, nfa.pushRegex next (.star greedy e) = result →
+  (ih₂ : ∀ {nfa : NFA} {next result}, nfa.pushRegex next (.loop false greedy e) = result →
     nfa.WellFormed →
     next < nfa.size →
     ∃ update, EquivUpdate groups₂ update ∧ result.Path nfa.size result.start pos' next pos'' update) :
@@ -99,28 +99,23 @@ theorem path_of_captures.starConcat {pos'' greedy e groups₁ groups₂} (eq : n
   let pd := Star.intro eq
   simp only [pd.eq_result eq]
 
-  -- Since v4.29.0, many tactics and defeqs cannot reduce `Star.into`. So we do it here manually.
+  -- Since v4.29.0, many tactics and defeqs cannot reduce `Star.intro`. So we do it here manually.
   have : e = pd.e' := by
-    have h : Expr.star greedy e = Expr.star pd.greedy pd.e' := pd.expr_eq
+    have h : Expr.loop required greedy e = Expr.loop pd.required pd.greedy pd.e' := pd.expr_eq
     injection h
   have wfPlaceholder := wfPlaceholder wf
   have ⟨updates₁, eqv₁, path₁⟩ :=
     ih₁ (show nfaPlaceholder.pushRegex nfaPlaceholder.start e = nfaExpr by grind) wfPlaceholder wfPlaceholder.start_lt
-  have ⟨updates₂, eqv₂, path₂⟩ := ih₂ (show nfa.pushRegex next (.star greedy e) = nfa' from rfl) wf next_lt
+  have ⟨updates₂, eqv₂, path₂⟩ := ih₂ (result := nfa.pushRegex next (.loop false greedy e)) rfl wf next_lt
   exists updates₁ ++ updates₂, .concat eqv₁ eqv₂
   apply (pd.path_start_iff next_lt).mpr (.inr ?_)
 
   have path₁ : nfa'.Path nfa.size nfaExpr.start pos nfaPlaceholder.start pos' updates₁ :=
     (castFromExpr path₁).liftBound (show pd.nfa.size ≤ pd.nfaPlaceholder.size by grind)
-  have path₂ : nfa'.Path nfa.size nfaPlaceholder.start pos' next pos'' updates₂ := by
-    have wf' : nfa'.WellFormed := pushRegex_wf wf next_lt
-    apply path₂.castHead
-    . simp [pd.get_placeholder_start, pd.get_start]
-    . show pd.nfa.size ≤ pd.nfaPlaceholder.start
-      grind
-    . exact wf'.start_lt
-    . exact path₁.lt_right wf'
-
+  have path₂ := pd.castOptionalTail wf next_lt (by
+    have hg : greedy = pd.greedy := rfl
+    rw [← hg, ← ‹e = pd.e'›]
+    exact path₂)
   exact path₁.trans path₂
 
 public theorem path_of_captures (eq : nfa.pushRegex next e = result)
@@ -157,12 +152,12 @@ public theorem path_of_captures (eq : nfa.pushRegex next e = result)
   | alternateLeft c ih => exact path_of_captures.alternateLeft eq wf next_lt ih
   | alternateRight c ih => exact path_of_captures.alternateRight eq wf next_lt ih
   | concat _ _ ih₁ ih₂ => exact path_of_captures.concat eq wf next_lt ih₁ ih₂
-  | @starEpsilon pos _ _ =>
+  | @loopEpsilon pos _ _ =>
     let pd := Star.intro eq
     exists [], .empty
     simp only [pd.eq_result eq]
-    exact (pd.path_start_iff next_lt).mpr (.inl ⟨rfl, rfl⟩)
-  | starConcat c₁ _ ih₁ ih₂ => exact path_of_captures.starConcat eq wf next_lt ih₁ ih₂
+    exact (pd.path_start_iff next_lt).mpr (.inl ⟨rfl, rfl, rfl⟩)
+  | loopConcat c₁ _ ih₁ ih₂ => exact path_of_captures.loopConcat eq wf next_lt ih₁ ih₂
 
 public theorem path_of_captures_compile (eq : compile e = nfa) (c : e.Captures pos pos' groups) :
   ∃ update, EquivUpdate groups update ∧ nfa.Path 1 nfa.start pos 0 pos' update := by

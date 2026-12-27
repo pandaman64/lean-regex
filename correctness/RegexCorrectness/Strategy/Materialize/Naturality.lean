@@ -21,7 +21,7 @@ public theorem EquivUpdate.materialize {e : Expr} {n : Nat} {pos pos' : Pos s} {
   (eqv : EquivUpdate groups updates) :
   EquivMaterializedUpdate (materializeRegexGroups groups) (materializeUpdates n updates) := by
   induction c generalizing updates with
-  | char | sparse | epsilon | anchor | starEpsilon =>
+  | char | sparse | epsilon | anchor | loopEpsilon =>
     cases eqv with
     | empty => simp [EquivMaterializedUpdate]
   | @group pos pos' groups tag e c ih =>
@@ -78,7 +78,7 @@ public theorem EquivUpdate.materialize {e : Expr} {n : Nat} {pos pos' : Pos s} {
       have ih₁ := ih₁ disj.1 eqv₁
       have ih₂ := ih₂ disj.2 eqv₂
       exact concat ih₁ ih₂
-  | starConcat _ _ ih₁ ih₂ =>
+  | loopConcat _ _ ih₁ ih₂ =>
     simp [Expr.Disjoint] at disj
     cases eqv with
     | @concat _ _ update₁ update₂ eqv₁ eqv₂ =>
