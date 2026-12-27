@@ -125,12 +125,15 @@ def lower (code : Array Control) (exit : Nat) : Term → Graph
 
 def graph (e : Term) : Ordered.Graph := lower #[.accept] 0 e
 
+/-- The exact ordered tree used by `observe`, before choosing a leaf. -/
+def searchTree {s : String} (e : Term) (p : Pos s) : Linden.Tree (Pos s × Ordered.Slots s) :=
+  let program := graph e
+  Ordered.explore program.code ((Linden.remaining p + 1) * (program.code.size + 1))
+    program.entry p [] (fun _ => none)
+
 /-- Unlike `observeVM`, this evaluates the ordered reference tree. -/
 def observe {s : String} (e : Term) (p : Pos s) (tags : List Nat) : Linden.Observation := do
-  let program := graph e
-  let tree := Ordered.explore program.code ((Linden.remaining p + 1) * (program.code.size + 1))
-    program.entry p [] (fun _ => none)
-  let (q, slots) ← tree.first
+  let (q, slots) ← (searchTree e p).first
   return (q.offset.byteIdx, tags.map fun tag => do
     let l ← slots (2 * tag)
     let r ← slots (2 * tag + 1)
@@ -148,7 +151,7 @@ private theorem size_pushFixed (e : Term) (nfa : NFA) (exit : Nat) :
     simp [NFA.size, NFA.pushNode] at h ⊢
     omega
 
-private theorem patch_wf (nfa : NFA) (wf : nfa.WellFormed) (i : Nat) (node : NFA.Node)
+theorem patch_wf (nfa : NFA) (wf : nfa.WellFormed) (i : Nat) (node : NFA.Node)
     (hn : node.inBounds nfa.size) : (NFA.mk (nfa.nodes.setIfInBounds i node)).WellFormed := by
   have hs : (NFA.mk (nfa.nodes.setIfInBounds i node)).size = nfa.size := by simp [NFA.size]
   refine ⟨by simpa [hs] using wf.size_lt, ?_⟩
@@ -162,7 +165,7 @@ private theorem patch_wf (nfa : NFA) (wf : nfa.WellFormed) (i : Nat) (node : NFA
   · exact hn
   · exact wf.inBounds j hj'
 
-private theorem pushFixed_wf (e : Term) (nfa : NFA) (exit : Nat)
+theorem pushFixed_wf (e : Term) (nfa : NFA) (exit : Nat)
     (wf : nfa.WellFormed) (he : exit < nfa.size) : (pushFixed nfa exit e).WellFormed := by
   induction e generalizing nfa exit with
   | atom e => exact NFA.pushRegex_wf wf he

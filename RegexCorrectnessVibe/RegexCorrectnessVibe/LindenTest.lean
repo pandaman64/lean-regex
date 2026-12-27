@@ -1,7 +1,7 @@
 import Regex
 import Regex.Syntax.Parser
 import RegexCorrectnessVibe.AnchoredVM
-import RegexCorrectnessVibe.FixedProof
+import RegexCorrectnessVibe.RepeatTreeEq
 import RegexCorrectnessVibe.LindenCorrespondence
 
 open Regex.Data
@@ -183,6 +183,36 @@ private def expectFixed (pattern hay : String) (expected : Observation) : IO Uni
         Regex.Data.Expr.Fixed.observeVM fixed hay.startPos tags == expected do
       throw (IO.userError s!"parser parity: {pattern} on {repr hay}")
 
+-- For lazy syntax the epsilon arm is allocated first. Test tree structure
+-- (not just the selected result) while the relocation proof remains open.
+private def compareTree {s : String} (slots : Nat) :
+    Tree (s.Pos × Regex.Data.Expr.Ordered.Slots s) →
+      Tree (s.Pos × Regex.Data.Expr.Ordered.Slots s) → Bool
+  | .fail, .fail => true
+  | .done (p, a), .done (q, b) => p == q && (List.range slots).all (fun i => a i == b i)
+  | .fork l₁ r₁, .fork l₂ r₂ => compareTree slots l₁ l₂ && compareTree slots r₁ r₂
+  | _, _ => false
+
+#eval show IO Unit from do
+  let mut count := 0
+  for body in ["", "a", "é", "$", "()", "(|a)", "(a|())", "((|a)*)", "((b|(a*?))+)"] do
+    let .ok e := Regex.Data.Expr.Fixed.parse body
+      | throw (IO.userError s!"cannot parse {body}")
+    for greedy in [true, false] do
+      let l : Regex.Data.Expr.Fixed.Term := .loop false greedy e
+      let r := Regex.Data.Expr.Fixed.optional greedy (.loop true greedy e)
+      for hay in ["", "a", "é", "ab", "ba", "éa"] do
+        for p in starts hay do
+          for (name, wrap) in [("root", id), ("suffix", fun e => .concat e (.atom (.char 'b'))),
+              ("repeat", fun e => .loop false true e)] do
+            let lt := Regex.Data.Expr.Fixed.searchTree (wrap l) p
+            let rt := Regex.Data.Expr.Fixed.searchTree (wrap r) p
+            unless compareTree (2 * Regex.Data.Expr.Fixed.bound e) lt rt do
+              throw (IO.userError s!"tree mismatch ({name}): {body}, greedy={greedy}, {repr hay} at {p.offset.byteIdx}")
+            count := count + 1
+  IO.println s!"{count} whole-tree comparisons agree"
+
+#print axioms Regex.Data.Expr.Fixed.greedy_star_tree_eq_optional_plus
 #print axioms captures_of_leaf
 #print axioms projects_iff_captures
 #print axioms endpoints_iff_captures

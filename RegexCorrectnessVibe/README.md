@@ -14,17 +14,21 @@ lake build --wfail
 
 ## Anchored Lean PikeVM follow-up
 
-- `Ordered.lean` lowers `Expr` to ordered control points without calling the production compiler. A star has distinct entry and loop points sharing one body. The ordered DFS rejects a repeated control at the same input position **on that path** and resets its visited list after consuming a character. Captures are last-write-wins. The search budget is bounded by the remaining UTF-8 bytes and the number of controls; the bound's sufficiency has not been mechanized. It limits individual paths, not total work: constructing the search tree can still take exponential time and space.
+- `Ordered.lean` lowers `Expr` to ordered control points without calling the production compiler. A star has distinct entry and loop points sharing one body. The ordered DFS rejects a repeated control at the same input position **on that path** and resets its visited list after consuming a character. Captures are last-write-wins. The search budget is bounded by the remaining UTF-8 bytes and the number of controls; `Ordered.explore_stable` proves that more fuel cannot change the tree once that bound is reached. It limits individual paths, not total work: constructing the search tree can still take exponential time and space.
 - `OrderedCompile.lean` proves `graph_eq_compile`: the controls, addresses, entry, and ordered alternatives agree with `NFA.compile` for every `Expr`, under a per-instruction renaming. This is a compiler theorem, not a search theorem.
 - `AnchoredVM.lean` reuses the production PikeVM's closure and character step but starts only at the supplied position. A fresh synthetic group records the endpoint; its slots are not exposed. No production code or surface `+` lowering changes.
 - The initial local rule (`observeLocal`) accepts an empty first iteration but disallows subsequent empty iterations. It disagrees with the VM on `(((b|(a*?)))+)*` and `ba`: both end at byte 2, but the VM writes `(2, 2)` to the inner captures where the local model leaves `(1, 2)`. This regression is retained alongside the differential tests for ordered control search.
-- Still open: prove ordered DFS and the anchored PikeVM produce the same first match and captures for all inputs, including the justification for cross-thread deduplication and the DFS budget. No theorem about unanchored search or Rust compatibility is claimed.
+- Still open: prove ordered DFS and the anchored PikeVM produce the same first match and captures for all inputs, in particular the justification for cross-thread deduplication. No theorem about unanchored search or Rust compatibility is claimed.
 
 ## Opt-in compiler with shared mandatory repeats
 
 `Fixed.parse` keeps quantifiers until the experimental `Fixed.compile` stage. `e+` enters a shared body directly; its continuation is the ordered loop branch, not a separate compilation of `e*`. For `{n,}` with `n ≥ 1`, only the last mandatory copy is reused by the loop; bounded-repeat lowering is unchanged. An explicit `e · e*` still has two bodies. `parseAst` is exposed to reuse the existing frontend; the shipped `Regex.parse`/`re!` still select the old compiler.
 
 `Fixed.compile_wf` proves that the emitted NFA is well formed. `Fixed.graph_eq_compile` proves that the independent ordered model and this compiler agree on the entry, instructions, and priority order, for every corrected intermediate term. The same anchored VM harness runs the fixed NFA. On `(((b|(a*?)))+)*` and `ba`, the fixed model and VM return group 1 `ba` and groups 2–4 `a`, matching the pinned `regex` and `regex-lite` probes. The differential suite checks both lowerings separately; these tests are not the still-open ordered DFS versus PikeVM theorem.
+
+## Exact trees for greedy star and optional plus
+
+`RepeatTreeEq.lean` proves `greedy_star_tree_eq_optional_plus` for every `Fixed.Term` and start position. This is equality of the complete `searchTree` (not equality of only the first match or deduplicated leaves). The proof removes the entry wrappers by reducing both computations to a common closed prefix, then uses `Ordered.explore_stable` to compare the remaining fuel budgets. The greedy case shares the entire prefix without readdressing controls; the lazy case allocates the epsilon arm first and needs an additional relocation lemma. Whole-tree tests cover both preferences, suffix continuations, nested repetition, and UTF-8; arbitrary contexts and lazy equality are not yet proved.
 
 ## Original Linden verdict: PARTIAL
 
