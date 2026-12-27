@@ -230,6 +230,8 @@ example :
       Regex.Data.Expr.Fixed.observeVM e s.endPos [0, 1] == expected do
     throw (IO.userError "end-of-input epsilon closure did not preserve capture slots")
 
+#print axioms Regex.Data.Expr.Ordered.fixed_captureAnchored_end_eq_first
+#print axioms Regex.Data.Expr.Ordered.ClosureBatch.preserves_first
 #print axioms Regex.Data.Expr.Ordered.fixed_captureAnchored_end_eq_first_of_noChoice
 #print axioms Regex.Data.Expr.Ordered.firstThread_drop_later
 #print axioms Regex.Data.Expr.Fixed.star_tree_eq_optional_plus
