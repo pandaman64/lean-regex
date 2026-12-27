@@ -144,8 +144,11 @@ private def starts (s : String) : List s.Pos := go s.startPos where
               let fixedVM := Regex.Data.Expr.Fixed.observeVM fixed p tags
               unless fixedSpec == fixedVM do
                 throw (IO.userError s!"fixed {pattern} on {repr hay} at {p.offset.byteIdx}: spec {repr fixedSpec}; VM {repr fixedVM}")
+              let direct := Regex.Data.Expr.Fixed.observeVMWithEnd fixed p tags
+              unless fixedSpec == direct do
+                throw (IO.userError s!"direct endpoint {pattern} on {repr hay} at {p.offset.byteIdx}: spec {repr fixedSpec}; VM {repr direct}")
               fixedCount := fixedCount + 1
-  IO.println s!"{count} legacy and {fixedCount} fixed anchored observations agree"
+  IO.println s!"{count} legacy and {fixedCount} fixed anchored observations agree (including direct endpoint VM)"
 
 private def expectFixed (pattern hay : String) (expected : Observation) : IO Unit := do
   let e ← IO.ofExcept (Regex.Data.Expr.Fixed.parse pattern |>.mapError toString)
@@ -231,6 +234,20 @@ example :
     throw (IO.userError "end-of-input epsilon closure did not preserve capture slots")
 
 #print axioms Regex.Data.Expr.Ordered.fixed_captureAnchored_end_eq_first
+private def anchoredEndpoint (e : Regex.Data.Expr) {s : String} (p : s.Pos) : Option Nat :=
+  (Regex.VM.captureAnchoredWithEnd (Regex.HistoryStrategy s) (Regex.NFA.compile e)
+    Regex.NFA.compile_wf p).map fun result => result.1.offset.byteIdx
+
+-- Retain the earlier empty match if the higher-priority path fails later.
+#guard anchoredEndpoint (.alternate (.concat (.char 'é') (.char 'b')) .epsilon)
+    "éx".startPos == some 0
+-- Replace the earlier empty match if the higher-priority path succeeds.
+#guard anchoredEndpoint (.star true (.char 'é')) "éx".startPos == some 2
+
+#print axioms Regex.Data.Expr.Ordered.captureAnchoredWithEnd_eq_explore
+#print axioms Regex.Data.Expr.Ordered.fixed_captureAnchoredWithEnd_eq_first
+#print axioms Regex.Data.Expr.Fixed.observeVMWithEnd_eq_observe
+#print axioms Regex.Data.Expr.Ordered.ClosureBatch.preserves_resume
 #print axioms Regex.Data.Expr.Ordered.ClosureBatch.preserves_first
 #print axioms Regex.Data.Expr.Ordered.fixed_captureAnchored_end_eq_first_of_noChoice
 #print axioms Regex.Data.Expr.Ordered.firstThread_drop_later

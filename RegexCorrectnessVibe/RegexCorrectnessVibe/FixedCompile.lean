@@ -131,13 +131,18 @@ def searchTree {s : String} (e : Term) (p : Pos s) : Linden.Tree (Pos s × Order
   Ordered.explore program.code ((Linden.remaining p + 1) * (program.code.size + 1))
     program.entry p [] (fun _ => none)
 
-/-- Unlike `observeVM`, this evaluates the ordered reference tree. -/
-def observe {s : String} (e : Term) (p : Pos s) (tags : List Nat) : Linden.Observation := do
-  let (q, slots) ← (searchTree e p).first
+/-- Display the common endpoint-and-slots result in the requested tag order. -/
+def observeResult {s : String} (result : Option (Pos s × Ordered.Slots s))
+    (tags : List Nat) : Linden.Observation := do
+  let (q, slots) ← result
   return (q.offset.byteIdx, tags.map fun tag => do
     let l ← slots (2 * tag)
     let r ← slots (2 * tag + 1)
     return (l.offset.byteIdx, r.offset.byteIdx))
+
+/-- Unlike `observeVM`, this evaluates the ordered reference tree. -/
+def observe {s : String} (e : Term) (p : Pos s) (tags : List Nat) : Linden.Observation :=
+  observeResult (searchTree e p).first tags
 
 private theorem size_pushFixed (e : Term) (nfa : NFA) (exit : Nat) :
     nfa.size < (pushFixed nfa exit e).size := by
