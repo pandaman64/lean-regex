@@ -1,4 +1,7 @@
 import Regex
+import Regex.Syntax.Parser
+import RegexCorrectnessVibe.AnchoredVM
+import RegexCorrectnessVibe.OrderedCompile
 import RegexCorrectnessVibe.LindenCorrespondence
 
 open Regex.Data
@@ -55,7 +58,89 @@ example : observe (.star true (.group 1 .epsilon)) "".startPos [1] false =
 example : observe (.star true (.group 1 .epsilon)) "x".startPos [1] false =
     some (0, [none]) := by decide
 
+-- The Lean policy differs from the Linden policy even at end of input.
+example : observeLocal (.star true (.group 1 .epsilon)) "".startPos [1] =
+    some (0, [some (0, 0)]) := by decide
+
+#eval show IO Unit from do
+  let e : Expr := .char 'a'
+  unless observeAnchored e "ba".startPos [] == none do
+    throw (IO.userError "anchored VM must not restart at the later a")
+
+private def expectAnchored (pattern hay : String) (expected : Observation) : IO Unit := do
+  let .ok e := Regex.Syntax.Parser.parse pattern
+    | throw (IO.userError s!"failed to parse regression pattern {pattern}")
+  let tags := List.range (captureBound e)
+  let spec := observeLean e hay.startPos tags
+  let vm := observeAnchored e hay.startPos tags
+  unless spec == expected && vm == expected do
+    throw (IO.userError s!"{pattern} on {repr hay}: expected {repr expected}; spec {repr spec}; VM {repr vm}")
+
+#eval show IO Unit from do
+  expectAnchored "()*" "" (some (0, [some (0, 0), some (0, 0)]))
+  expectAnchored "()*?" "" (some (0, [some (0, 0), none]))
+  expectAnchored "^(|a)*b$" "ab" (some (2, [some (0, 2), some (0, 1)]))
+  expectAnchored "^(a|$)*$" "a" (some (1, [some (0, 1), some (0, 1)]))
+  expectAnchored "^(a|$)+$" "a" (some (1, [some (0, 1), some (1, 1)]))
+  expectAnchored "((a)|b)*" "ab" (some (2, [some (0, 2), some (1, 2), some (0, 1)]))
+  expectAnchored "((|é)*)*b" "éb" (some (3, [some (0, 3), some (0, 2), some (0, 2)]))
+
+-- The local progress rule cannot explain the VM's writes after this nested
+-- repetition. The same endpoint is not evidence of capture equivalence.
+#eval show IO Unit from do
+  let pattern := "(((b|(a*?)))+)*"
+  let .ok e := Regex.Syntax.Parser.parse pattern
+    | throw (IO.userError "failed to parse nested-repeat witness")
+  let hay := "ba"
+  let tags := List.range (captureBound e)
+  let localResult := some (2, [some (0, 2), some (1, 2), some (1, 2), some (1, 2), some (1, 2)])
+  let vmResult := some (2, [some (0, 2), some (1, 2), some (2, 2), some (2, 2), some (2, 2)])
+  unless observeLocal e hay.startPos tags == localResult do
+    throw (IO.userError "local-rule witness changed")
+  expectAnchored pattern hay vmResult
+
+-- A fixed position is not necessarily the beginning of the string.
+#eval show IO Unit from do
+  let s := "éa"
+  let p := s.startPos.next (by decide)
+  let e : Expr := .group 0 (.char 'a')
+  let expected : Observation := some (3, [some (2, 3)])
+  unless observeLean e p [0] == expected && observeAnchored e p [0] == expected do
+    throw (IO.userError "nonzero UTF-8 start offset")
+  unless observeAnchored e p [captureBound e] == some (3, [none]) do
+    throw (IO.userError "the synthetic endpoint tag must not appear in observations")
+
+private def starts (s : String) : List s.Pos := go s.startPos where
+  go (p : s.Pos) : List s.Pos :=
+    p :: if h : p = s.endPos then [] else go (p.next h)
+  termination_by p
+
+-- Bounded differential coverage across alternation orders, two levels of
+-- greedy/lazy quantification, continuation failure, and every UTF-8 boundary.
+#eval show IO Unit from do
+  let atoms := ["", "a", "b", "é", "^", "$", "()", "(a?)", "(a*?)", "(|a)", "(a|)"]
+  let bodies := atoms ++ (atoms.flatMap fun l => atoms.map fun r => s!"({l}|{r})")
+  let haystacks := ["", "a", "b", "é", "aa", "ab", "ba", "aab", "éab"]
+  let mut count := 0
+  for body in bodies do
+    for inner in ["*", "*?", "+"] do
+      for outer in ["", "*", "*?"] do
+        for suffix in ["", "b", "$"] do
+          let pattern := s!"(({body}){inner}){outer}{suffix}"
+          let .ok e := Regex.Syntax.Parser.parse pattern
+            | throw (IO.userError s!"failed to parse generated pattern {pattern}")
+          let tags := List.range (captureBound e)
+          for hay in haystacks do
+            for p in starts hay do
+              let spec := observeLean e p tags
+              let vm := observeAnchored e p tags
+              unless spec == vm do
+                throw (IO.userError s!"{pattern} on {repr hay} at {p.offset.byteIdx}: spec {repr spec}; VM {repr vm}")
+              count := count + 1
+  IO.println s!"{count} anchored observations agree"
+
 #print axioms captures_of_leaf
 #print axioms projects_iff_captures
 #print axioms endpoints_iff_captures
 #print axioms keep_iff_old_mem
+#print axioms Regex.Data.Expr.Ordered.graph_eq_compile

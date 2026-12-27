@@ -105,14 +105,53 @@ def tree : Expr → Pos s → Tree (Result s)
     (tree r q).bind fun (r, r') => .done (r, .concat l' r')
   | .star greedy e, p => repeatTree e (tree e) greedy (remaining p) p
 
-def observe (e : Expr) (p : Pos s) (tags : List Nat) (reset : Bool) :
-    Option (Nat × List (Option (Nat × Nat))) := do
-  let (q, t) ← (tree e p).first
+/-- The initial body can succeed without consuming input. Such a success keeps
+its captures but cannot loop back into the body at the same position. -/
+def entryRepeat (body : Expr) (run : Pos s → Tree (Result s)) (greedy : Bool)
+    (p : Pos s) : Tree (Result s) :=
+  let stop := Tree.done (p, Trace.empty)
+  let enter := (run p).bind fun (q, before) =>
+    if p < q then
+      (repeatTree body run greedy (remaining q) q).bind fun (r, after) =>
+        .done (r, .iter body before after)
+    else .done (q, .iter body before .empty)
+  if greedy then .fork enter stop else .fork stop enter
+
+/-- The local AST-only experiment: initial empty iterations can participate.
+This is not VM semantics (see the nested-repeat counterexample in the tests). -/
+def treeLocal : Expr → Pos s → Tree (Result s)
+  | .empty, _ => .fail
+  | .epsilon, p => .done (p, .empty)
+  | .anchor a, p => if a.test p then .done (p, .empty) else .fail
+  | .char c, p =>
+    if h : p ≠ s.endPos then
+      if p.get h = c then .done (p.next h, .empty) else .fail
+    else .fail
+  | .classes cs, p =>
+    if h : p ≠ s.endPos then
+      if p.get h ∈ cs then .done (p.next h, .empty) else .fail
+    else .fail
+  | .group tag e, p => (treeLocal e p).bind fun (q, t) => .done (q, .group tag p q t)
+  | .alternate l r, p => .fork (treeLocal l p) (treeLocal r p)
+  | .concat l r, p => (treeLocal l p).bind fun (q, l') =>
+    (treeLocal r q).bind fun (r, r') => .done (r, .concat l' r')
+  | .star greedy e, p => entryRepeat e (treeLocal e) greedy p
+
+abbrev Observation := Option (Nat × List (Option (Nat × Nat)))
+
+def observeTree (t : Tree (Result s)) (tags : List Nat) (reset : Bool) : Observation := do
+  let (q, t) ← t.first
   let groups := t.apply reset GroupMap.empty
   return (q.offset.byteIdx, tags.map fun tag =>
     match groups.get tag with
     | .closed l r => some (l.offset.byteIdx, r.offset.byteIdx)
     | _ => none)
+
+def observe (e : Expr) (p : Pos s) (tags : List Nat) (reset : Bool) : Observation :=
+  observeTree (tree e p) tags reset
+
+def observeLocal (e : Expr) (p : Pos s) (tags : List Nat) : Observation :=
+  observeTree (treeLocal e p) tags false
 
 end Regex.Data.Expr.Linden
 
