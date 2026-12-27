@@ -20,6 +20,14 @@ lake build --wfail
 - The initial local rule (`observeLocal`) accepts an empty first iteration but disallows subsequent empty iterations. It disagrees with the VM on `(((b|(a*?)))+)*` and `ba`: both end at byte 2, but the VM writes `(2, 2)` to the inner captures where the local model leaves `(1, 2)`. This regression is retained alongside the differential tests for ordered control search.
 - `captureAnchoredWithEnd_eq_explore` proves that ordered DFS and the anchored PikeVM under `HistoryStrategy` agree on failure or the first match's endpoint and every capture slot, for every well-formed NFA at any supplied start. The proof justifies cross-thread deduplication. It does not cover unanchored search, match iteration, or Rust compatibility.
 
+## Unanchored production PikeVM
+
+`UnanchoredSpec.lean` defines `Ordered.firstAtOrAfter`: try the same ordered DFS from each valid position of the original string, including EOF, and return the first successful start, endpoint, and slots. `firstAtOrAfter_some_iff` gives start minimality and the winning anchored result; `firstAtOrAfter_none_iff` characterizes failure.
+
+`UnanchoredVM.lean` adds a proof-only endpoint-tracking driver. `Regex.VM.captureNextWithEnd_erase` proves that forgetting its endpoint gives the unchanged production `captureNext` under any strategy. No extra capture slot is reserved. `PikeBridge/UnanchoredDriver.lean` proves `captureNextWithEnd_eq_firstAtOrAfter` for every well-formed NFA under `HistoryStrategy`; `captureNext_eq_firstAtOrAfter_slots` states the resulting equality directly for production `captureNext`. For arbitrary NFAs the starting position is a specification witness, not a field recovered from a capture slot.
+
+The driver proof orders the current frontier, the saved accept, and as-yet-untried starts in that order. When a character step leaves no candidate, the next start is appended to the existing epsilon frontier using `ClosureBatch.preserves_resume`; it is not evaluated with a separate seen set. Once a candidate exists, new starts can be omitted, but higher-priority continuations still run. The regression cases cover both outcomes of an earlier continuation competing with a later accept, saved empty matches, UTF-8 positions, EOF, and failure. This result does not yet cover the public `Regex` wrapper or match iteration, and has no lazy-prefix compilation premise.
+
 ## Opt-in compiler with shared mandatory repeats
 
 `Fixed.parse` keeps quantifiers until the experimental `Fixed.compile` stage. `e+` enters a shared body directly; its continuation is the ordered loop branch, not a separate compilation of `e*`. For `{n,}` with `n ≥ 1`, only the last mandatory copy is reused by the loop; bounded-repeat lowering is unchanged. An explicit `e · e*` still has two bodies. `parseAst` is exposed to reuse the existing frontend; the shipped `Regex.parse`/`re!` still select the old compiler.

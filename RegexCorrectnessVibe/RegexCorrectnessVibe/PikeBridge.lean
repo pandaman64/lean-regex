@@ -1,6 +1,7 @@
 module
 
 public import RegexCorrectnessVibe.PikeBridge.Driver
+public import RegexCorrectnessVibe.PikeBridge.UnanchoredDriver
 public import RegexCorrectnessVibe.RepeatTreeEq
 
 /-!

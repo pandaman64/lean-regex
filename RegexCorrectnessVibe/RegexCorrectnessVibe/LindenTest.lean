@@ -110,6 +110,44 @@ private def expectAnchored (pattern hay : String) (expected : Observation) : IO 
   unless observeAnchored e p [captureBound e] == some (3, [none]) do
     throw (IO.userError "the synthetic endpoint tag must not appear in observations")
 
+private def expectUnanchored (pattern hay : String) (expected : Observation)
+    (atEnd : Bool := false) : IO Unit := do
+  let .ok e := Regex.Syntax.Parser.parse pattern
+    | throw (IO.userError s!"failed to parse unanchored regression pattern {pattern}")
+  let p := if atEnd then hay.endPos else hay.startPos
+  let nfa := Regex.NFA.compile e
+  let wf := Regex.NFA.compile_wf (e := e)
+  let vm : Option (String.Pos hay × List (Nat × String.Pos hay)) :=
+    Regex.VM.captureNextWithEnd (Regex.HistoryStrategy hay) nfa wf p
+  let tags := List.range (captureBound e)
+  let observeSlots := fun (r : Option (String.Pos hay × Expr.Ordered.Slots hay)) =>
+    Expr.Fixed.observeResult r tags
+  let actual := observeSlots (vm.map (fun (q, h) => (q, Expr.Ordered.historySlots h)))
+  let spec := Expr.Ordered.firstAtOrAfter (Expr.Ordered.fromNFA nfa).code nfa.start p
+  let specified := observeSlots (spec.map Prod.snd)
+  unless actual == expected && specified == expected do
+    throw (IO.userError s!"unanchored {pattern} on {repr hay}: expected {repr expected}; VM {repr actual}; spec {repr specified}")
+  unless spec.map (fun (a, _) => a.offset.byteIdx) == (expected >>= fun (_, groups) =>
+      (groups.head? >>= id).map Prod.fst) do
+    throw (IO.userError "unanchored spec chose the wrong start")
+  let history := Regex.VM.captureNext (Regex.HistoryStrategy hay) nfa wf p
+  unless (vm.map (fun (_, h) => h.map fun (k, q) => (k, q.offset.byteIdx))) ==
+      history.map (fun h => h.map fun (k, q) => (k, q.offset.byteIdx)) do
+    throw (IO.userError "unanchored endpoint driver changed the production history")
+
+#eval show IO Unit from do
+  -- The later b succeeds first, but the earlier start is still viable.
+  expectUnanchored "(ab*c)|(b)" "abbc" (some (4, [some (0, 4), some (0, 4), none]))
+  -- Conversely keep the later candidate if the earlier continuation fails.
+  expectUnanchored "(ab*c)|(b)" "abbx" (some (2, [some (1, 2), none, some (1, 2)]))
+  -- A previously accepted empty match survives a later failure.
+  expectUnanchored "ab|()" "ac" (some (0, [some (0, 0), some (0, 0)]))
+  -- EOF can itself be the first successful start, including at an initial EOF.
+  expectUnanchored "$" "猫" (some (3, [some (3, 3)]))
+  expectUnanchored "$" "猫" (some (3, [some (3, 3)])) true
+  expectUnanchored "(b)" "éb" (some (3, [some (2, 3), some (2, 3)]))
+  expectUnanchored "(b)" "é" none
+
 private def starts (s : String) : List s.Pos := go s.startPos where
   go (p : s.Pos) : List s.Pos :=
     p :: if h : p = s.endPos then [] else go (p.next h)
@@ -243,6 +281,10 @@ private def anchoredEndpoint (e : Regex.Data.Expr) {s : String} (p : s.Pos) : Op
 -- Replace the earlier empty match if the higher-priority path succeeds.
 #guard anchoredEndpoint (.star true (.char 'é')) "éx".startPos == some 2
 
+#print axioms Regex.VM.captureNextWithEnd_erase
+#print axioms Regex.Data.Expr.Ordered.firstAtOrAfter_some_iff
+#print axioms Regex.Data.Expr.Ordered.captureNextWithEnd_eq_firstAtOrAfter
+#print axioms Regex.Data.Expr.Ordered.captureNext_eq_firstAtOrAfter_slots
 #print axioms Regex.Data.Expr.Ordered.captureAnchoredWithEnd_eq_explore
 #print axioms Regex.Data.Expr.Ordered.fixed_captureAnchoredWithEnd_eq_first
 #print axioms Regex.Data.Expr.Fixed.observeVMWithEnd_eq_observe
