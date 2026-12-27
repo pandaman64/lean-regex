@@ -24,9 +24,10 @@ inductive Expr.Captures {s : String} : Pos s → Pos s → CaptureGroups s → E
     Expr.Captures p p' groups (.alternate e₁ e₂)
   | concat {p p' p'' groups₁ groups₂ e₁ e₂} (cap₁ : Expr.Captures p p' groups₁ e₁) (cap₂ : Expr.Captures p' p'' groups₂ e₂) :
     Expr.Captures p p'' (.concat groups₁ groups₂) (.concat e₁ e₂)
-  | starEpsilon {p greedy e} : Expr.Captures p p .empty (.star greedy e)
-  | starConcat {p p' p'' groups₁ groups₂ greedy e} (cap₁ : Expr.Captures p p' groups₁ e) (cap₂ : Expr.Captures p' p'' groups₂ (.star greedy e)) :
-    Expr.Captures p p'' (.concat groups₁ groups₂) (.star greedy e)
+  | loopEpsilon {p greedy e} : Expr.Captures p p .empty (.loop false greedy e)
+  | loopConcat {p p' p'' groups₁ groups₂ required greedy e}
+    (cap₁ : Expr.Captures p p' groups₁ e) (cap₂ : Expr.Captures p' p'' groups₂ (.loop false greedy e)) :
+    Expr.Captures p p'' (.concat groups₁ groups₂) (.loop required greedy e)
 
 namespace Expr.Captures
 
@@ -40,8 +41,8 @@ theorem le {s} {p p' : Pos s} {groups e} (c : Expr.Captures p p' groups e) : p �
   | alternateLeft _ ih => exact ih
   | alternateRight _ ih => exact ih
   | concat _ _ ih₁ ih₂ => exact Nat.le_trans ih₁ ih₂
-  | starEpsilon => exact Nat.le_refl _
-  | starConcat _ _ ih₁ ih₂ => exact Nat.le_trans ih₁ ih₂
+  | loopEpsilon => exact Nat.le_refl _
+  | loopConcat _ _ ih₁ ih₂ => exact Nat.le_trans ih₁ ih₂
 
 end Expr.Captures
 

@@ -39,9 +39,9 @@ def ActionsDisjoint : List Action → Prop
     ActionsDisjoint (.expr e₁ :: .expr e₂ :: as) := by
   simp [Expr.Disjoint, and_assoc]
 
-@[simp] theorem actionsDisjoint_star_unfold {greedy : Bool} {e : Expr} {as : List Action} :
-  ActionsDisjoint (.expr (.star greedy e) :: as) ↔
-    ActionsDisjoint (.expr e :: .expr (.star greedy e) :: as) := by
+@[simp] theorem actionsDisjoint_loop_unfold {required greedy : Bool} {e : Expr} {as : List Action} :
+  ActionsDisjoint (.expr (.loop required greedy e) :: as) ↔
+    ActionsDisjoint (.expr e :: .expr (.loop false greedy e) :: as) := by
   simp [Expr.Disjoint]
 
 inductive Runs {s : String} : List Action → Pos s → GroupMap s → Pos s → GroupMap s → Prop where
@@ -79,6 +79,13 @@ theorem head_expr_expr {s : String} {e₁ e₂ : Expr} {as : List Action} {p q :
   exact ⟨p', p'', groups₁, groups₂, cap₁, cap₂, hrest₂⟩
 
 end Runs
+
+private theorem Runs.loop_fold {s : String} {required greedy : Bool} {e : Expr} {as : List Action}
+  {p q : Pos s} {gs gs' : GroupMap s}
+  (run : Runs (.expr e :: .expr (.loop false greedy e) :: as) p gs q gs') :
+  Runs (.expr (.loop required greedy e) :: as) p gs q gs' := by
+  obtain ⟨p', p'', groups₁, groups₂, cap₁, cap₂, rest⟩ := Runs.head_expr_expr run
+  exact .expr (.loopConcat cap₁ cap₂) (by simpa [GroupMap.addCaptures] using rest)
 
 theorem mem_extractCapturesAux_of_runs {s : String} {as : List Action}
   {p₁ p₂ : Pos s} {gs gs' : GroupMap s} {t : BacktrackingTree}
@@ -167,18 +174,25 @@ theorem mem_extractCapturesAux_of_runs {s : String} {as : List Action}
         have hrest' : Runs (.expr e₂ :: as) p' (gs.addCaptures groups₁) p₂ gs' :=
           .expr cap₂ (by simpa [GroupMap.addCaptures] using rest)
         exact ih hprem (.expr cap₁ hrest')
-  | @star greedy e as p gs tLoop tExit h₁ h₂ ih₁ ih₂ =>
+  | loopRequired h ih =>
     cases r with
     | expr cap rest =>
-      have hprem := actionsDisjoint_star_unfold.mp hdisj
+      cases cap with
+      | loopConcat cap₁ cap₂ =>
+        exact ih (actionsDisjoint_loop_unfold.mp hdisj)
+          (.expr cap₁ (.expr cap₂ (by simpa [GroupMap.addCaptures] using rest)))
+  | @loopOptional greedy e as p gs tLoop tExit h₁ h₂ ih₁ ih₂ =>
+    cases r with
+    | expr cap rest =>
+      have hprem := actionsDisjoint_loop_unfold.mp hdisj
       have htail := (actionsDisjoint_expr.mp hdisj).2
       cases cap with
-      | starEpsilon =>
+      | loopEpsilon =>
         cases greedy
         · exact List.mem_append.mpr <| Or.inl <| ih₂ htail rest
         · exact List.mem_append.mpr <| Or.inr <| ih₂ htail rest
-      | @starConcat p p' p'' groups₁ groups₂ _ _ cap₁ cap₂ =>
-        have hrest' : Runs (.expr (.star greedy e) :: as) p' (gs.addCaptures groups₁) p₂ gs' :=
+      | @loopConcat p p' p'' groups₁ groups₂ _ _ _ cap₁ cap₂ =>
+        have hrest' : Runs (.expr (.loop false greedy e) :: as) p' (gs.addCaptures groups₁) p₂ gs' :=
           .expr cap₂ (by simpa [GroupMap.addCaptures] using rest)
         cases greedy
         · exact List.mem_append.mpr <| Or.inr <| ih₁ hprem (.expr cap₁ hrest')
@@ -239,17 +253,17 @@ theorem runs_of_mem_extractCapturesAux {s : String} {as : List Action}
     have hinner := ih hprem hmem
     obtain ⟨p', p'', groups₁, groups₂, cap₁, cap₂, hrest₂⟩ := Runs.head_expr_expr hinner
     exact .expr (.concat cap₁ cap₂) (by simpa [GroupMap.addCaptures] using hrest₂)
-  | @star greedy e as p gs tLoop tExit h₁ h₂ ih₁ ih₂ =>
+  | loopRequired hvalid ih =>
+    exact Runs.loop_fold (ih (actionsDisjoint_loop_unfold.mp hdisj) hmem)
+  | @loopOptional greedy e as p gs tLoop tExit h₁ h₂ ih₁ ih₂ =>
     have htail := (actionsDisjoint_expr.mp hdisj).2
-    have hprem := actionsDisjoint_star_unfold.mp hdisj
+    have hprem := actionsDisjoint_loop_unfold.mp hdisj
     have hExit (hmem : (p₂, gs') ∈ tExit.extractCapturesAux p gs) :
-      Runs (.expr (.star greedy e) :: as) p gs p₂ gs' := by
-      exact .expr .starEpsilon (ih₂ htail (by simpa [extractCapturesAux] using hmem))
+      Runs (.expr (.loop false greedy e) :: as) p gs p₂ gs' := by
+      exact .expr .loopEpsilon (ih₂ htail hmem)
     have hLoop (hmem : (p₂, gs') ∈ tLoop.extractCapturesAux p gs) :
-      Runs (.expr (.star greedy e) :: as) p gs p₂ gs' := by
-      have hinner := ih₁ hprem hmem
-      obtain ⟨p', p'', groups₁, groups₂, cap₁, cap₂, hrest₂⟩ := Runs.head_expr_expr hinner
-      exact .expr (.starConcat cap₁ cap₂) (by simpa [GroupMap.addCaptures] using hrest₂)
+      Runs (.expr (.loop false greedy e) :: as) p gs p₂ gs' :=
+      Runs.loop_fold (ih₁ hprem hmem)
     grind [BacktrackingTree.extractCapturesAux]
 
 theorem mem_extractCapturesAux_of_captures {s : String} {p₁ p₂ p₃ : Pos s}

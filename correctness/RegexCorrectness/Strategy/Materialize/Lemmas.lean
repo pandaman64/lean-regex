@@ -32,7 +32,7 @@ theorem mem_tags_of_materializeRegexGroups_some {e : Expr} {pos pos' : Pos s} {g
   (c : e.Captures pos pos' groups) (isSome : (materializeRegexGroups groups tag).isSome) :
   tag ∈ e.tags := by
   induction c with
-  | char | sparse | epsilon | anchor h | starEpsilon => simp at isSome
+  | char | sparse | epsilon | anchor h | loopEpsilon => simp at isSome
   | @group _ _ groups' tag' _ _ ih =>
     simp at isSome
     split at isSome
@@ -51,7 +51,7 @@ theorem mem_tags_of_materializeRegexGroups_some {e : Expr} {pos pos' : Pos s} {g
     | some _ =>
       simp [h] at ih₂
       simp [tags, ih₂]
-  | @starConcat _ _ _ g₁ g₂ _ _ _ _ ih₁ ih₂ =>
+  | @loopConcat _ _ _ g₁ g₂ _ _ _ _ _ ih₁ ih₂ =>
     simp at isSome
     match h : materializeRegexGroups g₂ tag with
     | none =>

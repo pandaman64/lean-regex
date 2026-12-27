@@ -20,7 +20,11 @@ theorem contains_get_of_captures_of_firstChars_some {s} {p p' : Pos s} {groups e
   cs.contains (p.get ne) := by
   revert cs
   induction c with
-  | sparse | epsilon | anchor | starEpsilon | starConcat => simp [firstChars]
+  | sparse | epsilon | anchor | loopEpsilon => simp [firstChars]
+  | loopConcat _ _ ih₁ _ =>
+    intro cs h
+    simp [firstChars, Option.bind_eq_some_iff] at h
+    exact ih₁ h.2.1
   | char => simp_all [firstChars, Option.bind_eq_some_iff]
   | group _ _ => simp_all [firstChars, Option.bind_eq_some_iff]
   | alternateLeft c₁ ih =>

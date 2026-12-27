@@ -19,11 +19,11 @@ theorem Step.eq_or_lt_of_pushNode {node} (step : (nfa.pushNode node).Step lb i p
 theorem Step.eq_or_lt_of_pushRegex (step : (nfa.pushRegex next e).Step lb i pos j pos' update) :
   nfa.size ≤ i ∨ i < nfa.size ∧ nfa.Step lb i pos j pos' update := by
   fun_induction pushRegex
-  case case9 nfa next greedy e patchAt placeholder compiled split quest patched ih =>
+  case case9 nfa next required greedy e patchAt placeholder compiled split quest patched ih =>
     cases Nat.lt_or_ge i nfa.size with
     | inl lt =>
       refine .inr ⟨lt, ?_⟩
-      have : (pushRegex nfa next (.star greedy e))[i]'(by grind) = nfa[i] := by grind
+      have : (pushRegex nfa next (.loop required greedy e))[i]'(by grind) = nfa[i] := by grind
       exact step.cast this
     | inr ge => exact .inl ge
   all_goals grind
@@ -41,8 +41,8 @@ theorem Step.eq_or_ge_of_pushRegex
   next => grind
   next => grind
   next => grind
-  case case9 nfa next greedy e patchAt placeholder compiled split quest patched ih =>
-    let pd := Compile.ProofData.Star.intro' nfa next greedy e
+  case case9 nfa next required greedy e patchAt placeholder compiled split quest patched ih =>
+    let pd := Compile.ProofData.Star.intro' nfa next required greedy e
     have of_get_eq_split (get : pd.nfa'[i]'step.lt = pd.split) : j = next ∨ nfa.size ≤ j := by
       unfold Compile.ProofData.Star.split at get
       split at get
@@ -67,7 +67,18 @@ theorem Step.eq_or_ge_of_pushRegex
       cases ih (stepExpr.liftBound' (show pd.nfaPlaceholder.size ≤ i by grind)) with
       | inl eq => grind only
       | inr le => grind only [= pushNode_size]
-    next => exact of_get_eq_split get
+    next =>
+      by_cases hr : pd.required = true
+      · have entry := get.trans (show pd.entry = .epsilon pd.nfaExpr.start by
+          simp [Compile.ProofData.Star.entry, hr])
+        obtain ⟨_, rfl, _, _⟩ := (Step.iff_epsilon entry).mp step
+        exact .inr (Nat.le_trans (Nat.le_of_lt pd.nfaPlaceholder_property) (ge_pushRegex_start rfl))
+      · by_cases hc : pd.e'.mustConsume
+        · have entry := get.trans (show pd.entry = .epsilon pd.nfa.size by
+            simp [Compile.ProofData.Star.entry, hr, hc])
+          obtain ⟨_, rfl, _, _⟩ := (Step.iff_epsilon entry).mp step
+          exact .inr (Nat.le_refl _)
+        · exact of_get_eq_split (get.trans (by simp [Compile.ProofData.Star.entry, hr, hc]))
 
 theorem Path.eq_or_path_next (eq : nfa.pushRegex next e = result)
   (jlt : j < nfa.size) (ige : i ≥ nfa.size)

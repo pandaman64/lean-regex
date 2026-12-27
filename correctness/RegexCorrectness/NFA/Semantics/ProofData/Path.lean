@@ -300,50 +300,54 @@ namespace Star
 
 variable [Star] {s : String} {lb} {p p' : Pos s} {j update}
 
-theorem step_start_iff :
-  nfa'.Step nfa.size nfa'.start p j p' update ↔
-  (j = nfaExpr.start ∨ j = next) ∧ p' = p ∧ update = .none := by
-  apply Iff.intro
-  . intro step
-    cases step <;> grind
-  . intro ⟨hj, hp, hupdate⟩
-    subst p update
-    have ge : nfa.size ≤ nfa'.start := by grind
-    have lt : nfa'.start < nfa'.size := by grind
-    if hg : greedy then
-      have eq : nfa'[nfa'.start] = .split nfaExpr.start next := by grind
-      cases hj with
-      | inl hj => exact .splitLeft ge lt (hj ▸ eq)
-      | inr hj => exact .splitRight ge lt (hj ▸ eq)
-    else
-      have eq : nfa'[nfa'.start] = .split next nfaExpr.start := by grind
-      cases hj with
-      | inl hj => exact .splitRight ge lt (hj ▸ eq)
-      | inr hj => exact .splitLeft ge lt (hj ▸ eq)
+private theorem step_iff_of_split {i : Nat} {lt : i < nfa'.size}
+    (eq : nfa'[i] = split) (ge : nfa.size ≤ i) :
+    nfa'.Step nfa.size i p j p' update ↔
+      (j = nfaExpr.start ∨ j = next) ∧ p' = p ∧ update = .none := by
+  cases hg : greedy
+  · have eq' : nfa'[i] = .split next nfaExpr.start := by simpa [split, hg] using eq
+    simp [Step.iff_split eq', ge, or_comm]
+  · have eq' : nfa'[i] = .split nfaExpr.start next := by simpa [split, hg] using eq
+    simp [Step.iff_split eq', ge]
+
+private theorem path_iff_of_split {i : Nat} {lt : i < nfa'.size} (eq : nfa'[i] = split)
+    (ge : nfa.size ≤ i) (next_lt : next < nfa.size) :
+    nfa'.Path nfa.size i p next p' update ↔
+      (p' = p ∧ update = []) ∨ nfa'.Path nfa.size nfaExpr.start p next p' update := by
+  have body_ge : nfa.size ≤ nfaExpr.start := by grind
+  refine ⟨?_, fun h => h.elim ?_ ?_⟩
+  · intro path
+    cases path with
+    | last step =>
+      obtain ⟨_, rfl, rfl⟩ := (step_iff_of_split eq ge).mp step
+      exact .inl ⟨rfl, rfl⟩
+    | more step path =>
+      obtain ⟨h, rfl, rfl⟩ := (step_iff_of_split eq ge).mp step
+      cases h with
+      | inl h => exact .inr (h ▸ path)
+      | inr h => exact False.elim (Nat.not_le_of_lt (h.symm ▸ next_lt) path.ge)
+  · intro ⟨hp, hupdate⟩
+    subst p' update
+    exact .last ((step_iff_of_split eq ge).mpr ⟨.inr rfl, rfl, rfl⟩)
+  · intro path
+    exact .more ((step_iff_of_split eq ge).mpr ⟨.inl rfl, rfl, rfl⟩) path
 
 theorem path_start_iff (next_lt : next < nfa.size) :
   nfa'.Path nfa.size nfa'.start p next p' update ↔
-  (p' = p ∧ update = []) ∨ nfa'.Path nfa.size nfaExpr.start p next p' update := by
-  refine ⟨?_, fun h => h.elim ?_ ?_⟩
-  . intro path
-    cases path with
-    | last step =>
-      obtain ⟨_, rfl, rfl⟩ := step_start_iff.mp step
-      exact .inl ⟨rfl, rfl⟩
-    | more step path =>
-      obtain ⟨h, rfl, rfl⟩ := step_start_iff.mp step
-      cases h with
-      | inl h => exact .inr (h ▸ path)
-      | inr h => grind
-  . intro ⟨eqp, equ⟩
-    subst p' update
-    have step : nfa'.Step nfa.size nfa'.start p next p .none :=
-      step_start_iff.mpr ⟨.inr rfl, rfl, rfl⟩
-    exact .last step
-  . intro path
-    have step : nfa'.Step nfa.size nfa'.start p nfaExpr.start p .none :=
-      step_start_iff.mpr ⟨.inl rfl, rfl, rfl⟩
-    exact .more step path
+  (required = false ∧ p' = p ∧ update = []) ∨ nfa'.Path nfa.size nfaExpr.start p next p' update := by
+  have start_lt : nfa'.start < nfa'.size := by grind
+  have start_ge : nfa.size ≤ nfa'.start := by grind
+  cases hr : required
+  · by_cases hc : e'.mustConsume
+    · have eq : nfa'[nfa'.start] = .epsilon nfaPlaceholder.start := by
+        simpa [entry, hr, hc, nfaPlaceholder, NFA.start] using get_start
+      have backedge_ge : nfa.size ≤ nfaPlaceholder.start := by grind
+      rw [path_iff_of_epsilon start_lt start_ge eq backedge_ge next_lt]
+      simpa using path_iff_of_split get_placeholder_start backedge_ge next_lt
+    · have eq : nfa'[nfa'.start] = split := by simpa [entry, hr, hc] using get_start
+      simpa using path_iff_of_split eq start_ge next_lt
+  · have eq : nfa'[nfa'.start] = .epsilon nfaExpr.start := by simpa [entry, hr] using get_start
+    simpa using path_iff_of_epsilon start_lt start_ge eq (show nfa.size ≤ nfaExpr.start by grind) next_lt
 
 end Star
 
