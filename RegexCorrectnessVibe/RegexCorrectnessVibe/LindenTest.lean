@@ -183,8 +183,8 @@ private def expectFixed (pattern hay : String) (expected : Observation) : IO Uni
         Regex.Data.Expr.Fixed.observeVM fixed hay.startPos tags == expected do
       throw (IO.userError s!"parser parity: {pattern} on {repr hay}")
 
--- For lazy syntax the epsilon arm is allocated first. Test tree structure
--- (not just the selected result) while the relocation proof remains open.
+-- Test whole trees inside continuations and enclosing repeats as well as at
+-- the root. The root equality theorem alone does not cover the contexts.
 private def compareTree {s : String} (slots : Nat) :
     Tree (s.Pos × Regex.Data.Expr.Ordered.Slots s) →
       Tree (s.Pos × Regex.Data.Expr.Ordered.Slots s) → Bool
@@ -212,7 +212,7 @@ private def compareTree {s : String} (slots : Nat) :
             count := count + 1
   IO.println s!"{count} whole-tree comparisons agree"
 
-#print axioms Regex.Data.Expr.Fixed.greedy_star_tree_eq_optional_plus
+#print axioms Regex.Data.Expr.Fixed.star_tree_eq_optional_plus
 #print axioms captures_of_leaf
 #print axioms projects_iff_captures
 #print axioms endpoints_iff_captures

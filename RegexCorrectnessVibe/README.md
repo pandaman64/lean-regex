@@ -26,9 +26,9 @@ lake build --wfail
 
 `Fixed.compile_wf` proves that the emitted NFA is well formed. `Fixed.graph_eq_compile` proves that the independent ordered model and this compiler agree on the entry, instructions, and priority order, for every corrected intermediate term. The same anchored VM harness runs the fixed NFA. On `(((b|(a*?)))+)*` and `ba`, the fixed model and VM return group 1 `ba` and groups 2–4 `a`, matching the pinned `regex` and `regex-lite` probes. The differential suite checks both lowerings separately; these tests are not the still-open ordered DFS versus PikeVM theorem.
 
-## Exact trees for greedy star and optional plus
+## Exact trees for star and optional plus
 
-`RepeatTreeEq.lean` proves `greedy_star_tree_eq_optional_plus` for every `Fixed.Term` and start position. This is equality of the complete `searchTree` (not equality of only the first match or deduplicated leaves). The proof removes the entry wrappers by reducing both computations to a common closed prefix, then uses `Ordered.explore_stable` to compare the remaining fuel budgets. The greedy case shares the entire prefix without readdressing controls; the lazy case allocates the epsilon arm first and needs an additional relocation lemma. Whole-tree tests cover both preferences, suffix continuations, nested repetition, and UTF-8; arbitrary contexts and lazy equality are not yet proved.
+`RepeatTreeEq.lean` proves `star_tree_eq_optional_plus` for every `Fixed.Term` and start position, with matching greedy or lazy preferences on both sides. This is equality of the complete `searchTree` (not equality of only the first match or deduplicated leaves). The proof removes the entry wrappers and uses `Ordered.explore_stable` to compare the remaining fuel budgets. Greedy shares a closed prefix without readdressing controls. Lazy allocates the epsilon arm first, preserving address 0 and shifting every other control by one. The relocation proof maps target addresses and visited controls, but leaves capture slots unchanged. Whole-tree tests also cover suffix continuations, nested repetition, and UTF-8; equality in arbitrary contexts is not yet proved.
 
 ## Original Linden verdict: PARTIAL
 
