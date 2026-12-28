@@ -22,19 +22,19 @@ namespace Regex.Data.Expr.Ordered
 private abbrev State {s : String} (nfa : NFA) := Regex.VM.SearchState (HistoryStrategy s) nfa
 
 private def frontierFirst {s : String} {nfa : NFA} (p : Pos s) (st : @State s nfa) :=
-  frameFirst (resumeFrame (fromNFA nfa).code p) (readyFrame st)
+  frameFirst (resumeFrame nfa.nodes p) (readyFrame st)
 
 private def frontierAccept {s : String} {nfa : NFA} (p : Pos s) (st : @State s nfa) :=
-  frameFirst (acceptAt (fromNFA nfa).code p) (readyFrame st)
+  frameFirst (acceptAt nfa.nodes p) (readyFrame st)
 
 private theorem scan {s : String} (nfa : NFA) (wf : nfa.WellFormed)
     (p : Pos s) (ne : p ≠ s.endPos) (current next : @State s nfa) (empty : next.states.isEmpty) :
     let q := p.next ne
     let out := Regex.VM.eachStepChar (HistoryStrategy s) nfa wf p ne current next
-    FrontierCoverage (fromNFA nfa).code q [] (seenStates out.2.states) (readyFrame out.2) ∧
+    FrontierCoverage nfa.nodes q [] (seenStates out.2.states) (readyFrame out.2) ∧
     frontierAccept q out.2 = out.1.map (fun h => (q, historySlots h)) ∧
     (frontierFirst q out.2 <|> frontierAccept p current) = frontierFirst p current := by
-  let code := (fromNFA nfa).code
+  let code := nfa.nodes
   let q := p.next ne
   have frameEmpty : readyFrame next = [] := by simp [readyFrame, frames_of_empty next empty]
   have covered := FrontierCoverage.empty code q
@@ -50,9 +50,9 @@ private theorem scan {s : String} (nfa : NFA) (wf : nfa.WellFormed)
 
 private theorem seed {s : String} (nfa : NFA) (wf : nfa.WellFormed) (q : Pos s)
     (st : @State s nfa)
-    (cov : FrontierCoverage (fromNFA nfa).code q [] (seenStates st.states) (readyFrame st))
+    (cov : FrontierCoverage nfa.nodes q [] (seenStates st.states) (readyFrame st))
     (noAccept : frontierAccept q st = none) :
-    let code := (fromNFA nfa).code
+    let code := nfa.nodes
     let out := εClosure (HistoryStrategy s) nfa wf q none st [([], ⟨nfa.start, wf.start_lt⟩)]
     frontierAccept q out.2 = out.1.map (fun h => (q, historySlots h)) ∧
     frontierFirst q out.2 =
@@ -67,7 +67,7 @@ private theorem seed {s : String} (nfa : NFA) (wf : nfa.WellFormed) (q : Pos s)
 
 private theorem frontierFirst_or_accept {s : String} {nfa : NFA} (p : Pos s)
     (st : @State s nfa) : (frontierFirst p st <|> frontierAccept p st) = frontierFirst p st := by
-  have h := @resume_some_of_accept s (fromNFA nfa).code p (readyFrame st)
+  have h := @resume_some_of_accept s nfa.nodes p (readyFrame st)
   change (frontierAccept p st).isSome → (frontierFirst p st).isSome at h
   generalize hF : frontierFirst p st = f at h ⊢
   generalize hA : frontierAccept p st = a at h ⊢
@@ -75,7 +75,7 @@ private theorem frontierFirst_or_accept {s : String} {nfa : NFA} (p : Pos s)
 
 private theorem frontierAtEnd {s : String} {nfa : NFA} (st : @State s nfa) :
     frontierFirst s.endPos st = frontierAccept s.endPos st := by
-  have eq : resumeFrame (fromNFA nfa).code s.endPos = acceptAt (fromNFA nfa).code s.endPos := by
+  have eq : resumeFrame nfa.nodes s.endPos = acceptAt nfa.nodes s.endPos := by
     funext t
     simp [resumeFrame, acceptAt]
   simp only [frontierFirst, frontierAccept, eq]
@@ -85,16 +85,16 @@ private theorem frontierEmpty {s : String} {nfa : NFA} (p : Pos s) (st : @State 
   simp [frontierFirst, readyFrame, frames_of_empty st empty, frameFirst]
 
 private def resultAt {s : String} (nfa : NFA) (p : Pos s) :=
-  (firstAtOrAfter (fromNFA nfa).code nfa.start p).map Prod.snd
+  (firstAtOrAfter nfa.nodes nfa.start p).map Prod.snd
 
 private def future {s : String} (nfa : NFA) (p : Pos s) :=
   if h : p = s.endPos then none else resultAt nfa (p.next h)
 
 private theorem resultAt_eq {s : String} (nfa : NFA) (p : Pos s) :
-    resultAt nfa p = (anchoredFirst (fromNFA nfa).code nfa.start p <|> future nfa p) := by
+    resultAt nfa p = (anchoredFirst nfa.nodes nfa.start p <|> future nfa p) := by
   unfold resultAt
   rw [firstAtOrAfter_eq]
-  cases h : anchoredFirst (fromNFA nfa).code nfa.start p with
+  cases h : anchoredFirst nfa.nodes nfa.start p with
   | some a => rfl
   | none =>
     by_cases e : p = s.endPos <;> simp [future, resultAt, e]
@@ -124,7 +124,7 @@ private theorem unanchoredGo {s : String} (nfa : NFA) (wf : nfa.WellFormed) (p :
       let newMatch := stepped.1.map (q, ·) <|> matched
       have cleared := Regex.Data.SparseSet.isEmpty_clear (s := current.states)
       obtain ⟨cov, accept, first⟩ := scan nfa wf p hp current next fresh
-      change FrontierCoverage (fromNFA nfa).code q [] (seenStates stepped.2.states)
+      change FrontierCoverage nfa.nodes q [] (seenStates stepped.2.states)
         (readyFrame stepped.2) at cov
       change frontierAccept q stepped.2 = stepped.1.map (fun h => (q, historySlots h)) at accept
       change (frontierFirst q stepped.2 <|> frontierAccept p current) = frontierFirst p current at first
@@ -173,12 +173,12 @@ theorem captureNextWithEnd_eq_firstAtOrAfter {s : String} (nfa : NFA) (wf : nfa.
     (p : Pos s) :
     (Regex.VM.captureNextWithEnd (HistoryStrategy s) nfa wf p).map
         (fun (q, h) => (q, historySlots h)) =
-      (firstAtOrAfter (fromNFA nfa).code nfa.start p).map Prod.snd := by
+      (firstAtOrAfter nfa.nodes nfa.start p).map Prod.snd := by
   let init : @State s nfa := ⟨.empty, Vector.replicate nfa.size []⟩
   let out := εClosure (HistoryStrategy s) nfa wf p none init [([], ⟨nfa.start, wf.start_lt⟩)]
   have empty : init.states.isEmpty := rfl
   have hr : readyFrame init = [] := by simp [readyFrame, frames_of_empty init empty]
-  have cov := FrontierCoverage.empty (fromNFA nfa).code p
+  have cov := FrontierCoverage.empty nfa.nodes p
   rw [← seenStates_of_empty empty, ← hr] at cov
   have noAccept : frontierAccept p init = none := by simp [frontierAccept, hr, frameFirst]
   obtain ⟨acc, first⟩ := seed nfa wf p init cov noAccept
@@ -195,7 +195,7 @@ slots, even when an arbitrary NFA does not record its match boundaries. -/
 theorem captureNext_eq_firstAtOrAfter_slots {s : String} (nfa : NFA) (wf : nfa.WellFormed)
     (p : Pos s) :
     (Regex.VM.captureNext (HistoryStrategy s) nfa wf p).map historySlots =
-      (firstAtOrAfter (fromNFA nfa).code nfa.start p).map (fun (_, _, slots) => slots) := by
+      (firstAtOrAfter nfa.nodes nfa.start p).map (fun (_, _, slots) => slots) := by
   have eq := congrArg (Option.map (Prod.snd : Pos s × Slots s → Slots s))
     (captureNextWithEnd_eq_firstAtOrAfter nfa wf p)
   rw [← Regex.VM.captureNextWithEnd_erase]

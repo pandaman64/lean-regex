@@ -28,7 +28,7 @@ namespace Regex.Data.Expr.Ordered
 private theorem eachStepChar_go_preserves_resume {s : String} (nfa : NFA) (wf : nfa.WellFormed)
     (p : Pos s) (ne : p ≠ s.endPos) (current next : Regex.VM.SearchState (HistoryStrategy s) nfa)
     (i : Nat) (hle : i ≤ current.states.count) :
-    let code := (fromNFA nfa).code
+    let code := nfa.nodes
     let q := p.next ne
     let suffix := (frames current).drop i
     let out := Regex.VM.eachStepChar.go (HistoryStrategy s) nfa wf p ne current i hle next
@@ -47,13 +47,13 @@ private theorem eachStepChar_go_preserves_resume {s : String} (nfa : NFA) (wf : 
     dsimp only
     intro cov noneAccept
     refine ⟨cov, noneAccept, ?_⟩
-    simp [frameFirst, acceptAt, resumeFrame, fromNFA_get? nfa current.states[i], hn, fromNode, Control.isAccept]
+    simp [frameFirst, acceptAt, resumeFrame, nodes_get? nfa current.states[i], hn, NFA.Node.isDone_def]
   | found i hlt next hn matched next' eq someMatch =>
     rw [Regex.VM.eachStepChar.go_found hlt hn eq someMatch, frames_drop_cons current i hlt]
     dsimp only
     intro cov noneAccept
-    have nac : (fromNode nfa[current.states[i]]).isAccept = false := by
-      cases h : nfa[current.states[i]] <;> simp_all [fromNode, Control.isAccept]
+    have nac : nfa[current.states[i]].isDone = false := by
+      cases h : nfa[current.states[i]] <;> simp_all [NFA.Node.isDone_def]
     have hs := stepChar_preserves_resume nfa wf p ne current.updates next current.states[i] nac cov
     have ha := stepChar_accept_eq nfa wf p ne current.updates next current.states[i] noneAccept
     rw [eq] at hs ha
@@ -72,8 +72,8 @@ private theorem eachStepChar_go_preserves_resume {s : String} (nfa : NFA) (wf : 
     rw [Regex.VM.eachStepChar.go_not_found hlt hn eq noMatch, frames_drop_cons current i hlt]
     dsimp only
     intro cov noneAccept
-    have nac : (fromNode nfa[current.states[i]]).isAccept = false := by
-      cases h : nfa[current.states[i]] <;> simp_all [fromNode, Control.isAccept]
+    have nac : nfa[current.states[i]].isDone = false := by
+      cases h : nfa[current.states[i]] <;> simp_all [NFA.Node.isDone_def]
     have hs := stepChar_preserves_resume nfa wf p ne current.updates next current.states[i] nac cov
     have ha := stepChar_accept_eq nfa wf p ne current.updates next current.states[i] noneAccept
     rw [eq] at hs ha
@@ -81,11 +81,11 @@ private theorem eachStepChar_go_preserves_resume {s : String} (nfa : NFA) (wf : 
     rw [z] at ha
     obtain ⟨hc, hm, hv⟩ := ih hs.1 ha
     refine ⟨hc, hm, ?_⟩
-    simp only [frameFirst, acceptAt, fromNFA_get? nfa current.states[i], Option.any_some,
+    simp only [frameFirst, acceptAt, nodes_get? nfa current.states[i], Option.any_some,
       nac, Bool.false_eq_true, ite_false]
     have left_id (a : Option (Pos s × Slots s)) : (none <|> a) = a := rfl
     rw [left_id, hv, hs.2]
-    cases frameFirst (resumeFrame (fromNFA nfa).code (p.next ne)) (readyFrame next) <;> rfl
+    cases frameFirst (resumeFrame nfa.nodes (p.next ne)) (readyFrame next) <;> rfl
 
 private def projectMatch {s : String} (m : Option (Pos s × (HistoryStrategy s).Update)) :
     Option (Pos s × Slots s) := m.map fun x => (x.1, historySlots x.2)
@@ -101,14 +101,14 @@ private theorem option_assoc {α : Type} (a b c : Option α) : ((a <|> b) <|> c)
 private theorem captureAnchoredWithEnd_go_preserves_resume {s : String} (nfa : NFA) (wf : nfa.WellFormed)
     (p : Pos s) (matched : Option (Pos s × (HistoryStrategy s).Update))
     (current next : Regex.VM.SearchState (HistoryStrategy s) nfa) (fresh : next.states.isEmpty)
-    (consistent : (frameFirst (acceptAt (fromNFA nfa).code p) (readyFrame current) <|> projectMatch matched) =
+    (consistent : (frameFirst (acceptAt nfa.nodes p) (readyFrame current) <|> projectMatch matched) =
       projectMatch matched) :
     projectMatch (Regex.VM.captureAnchoredWithEnd.go (HistoryStrategy s) nfa wf p matched current next) =
-      (frameFirst (resumeFrame (fromNFA nfa).code p) (readyFrame current) <|> projectMatch matched) := by
+      (frameFirst (resumeFrame nfa.nodes p) (readyFrame current) <|> projectMatch matched) := by
   rw [Regex.VM.captureAnchoredWithEnd.go]
   by_cases hp : p = s.endPos
   · subst p
-    have eof : resumeFrame (fromNFA nfa).code s.endPos = acceptAt (fromNFA nfa).code s.endPos := by
+    have eof : resumeFrame nfa.nodes s.endPos = acceptAt nfa.nodes s.endPos := by
       funext t
       simp [resumeFrame, acceptAt]
     rw [eof, dite_eq_left rfl]
@@ -117,7 +117,7 @@ private theorem captureAnchoredWithEnd_go_preserves_resume {s : String} (nfa : N
     split
     next h => simp [readyFrame, frames_of_empty current h, frameFirst]
     next h =>
-      let code := (fromNFA nfa).code
+      let code := nfa.nodes
       let q := p.next hp
       have hr : readyFrame next = [] := by simp [readyFrame, frames_of_empty next fresh]
       have cov := FrontierCoverage.empty code q
@@ -146,11 +146,11 @@ termination_by p
 /-- The anchored PikeVM returns exactly the first leaf of the ordered
 backtracker on its control graph, from any starting position. -/
 theorem captureAnchoredWithEnd_eq_explore {s : String} (nfa : NFA) (wf : nfa.WellFormed) (p : Pos s) :
-    let code := (fromNFA nfa).code
+    let code := nfa.nodes
     (Regex.VM.captureAnchoredWithEnd (HistoryStrategy s) nfa wf p).map
         (fun x => (x.1, historySlots x.2)) =
       (explore code (budget code.size p []) nfa.start p [] (fun _ => none)).first := by
-  let code := (fromNFA nfa).code
+  let code := nfa.nodes
   let init : Regex.VM.SearchState (HistoryStrategy s) nfa := ⟨.empty, Vector.replicate nfa.size []⟩
   let start : εStack (HistoryStrategy s) nfa := [([], ⟨nfa.start, wf.start_lt⟩)]
   let out := εClosure (HistoryStrategy s) nfa wf p none init start

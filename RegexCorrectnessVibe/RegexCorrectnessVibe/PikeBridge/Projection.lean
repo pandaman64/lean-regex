@@ -5,7 +5,7 @@ import all Regex.Data.SparseSet.Basic
 import all RegexCorrectness.VM.EpsilonClosure.Basic
 import all RegexCorrectness.Data.SparseSet
 public import RegexCorrectnessVibe.PikeBridge.Closure
-public import RegexCorrectnessVibe.OrderedCompile
+public import RegexCorrectnessVibe.Ordered
 import all RegexCorrectnessVibe.PikeBridge.Closure
 
 /-!
@@ -40,8 +40,8 @@ reference epsilon edges, including the untouched continuation stack. -/
 private theorem pushNext_projects {s : String} (nfa : NFA) (p : Pos s) (node : NFA.Node)
     (hb : node.inBounds nfa.size) (h : List (Nat × Pos s)) (stack : εStack (HistoryStrategy s) nfa) :
     projectStack (εClosure.pushNext (HistoryStrategy s) nfa p node hb h stack) =
-      epsilonChildren p (historySlots h) (fromNode node) ++ projectStack stack := by
-  cases node <;> simp [εClosure.pushNext, epsilonChildren, fromNode, projectStack, Regex.HistoryStrategy.write_def]
+      epsilonChildren p (historySlots h) node ++ projectStack stack := by
+  cases node <;> simp [εClosure.pushNext, epsilonChildren, projectStack, Regex.HistoryStrategy.write_def]
   split <;> simp
 
 private def seenStates {n : Nat} (states : Regex.Data.SparseSet n) (i : Nat) : Prop :=
@@ -78,11 +78,11 @@ private def frames {s : String} {nfa : NFA} (st : Regex.VM.SearchState (HistoryS
 sentinel is retained: the VM must stop consuming lower-priority threads at it. -/
 private def readyFrame {s : String} {nfa : NFA} (st : Regex.VM.SearchState (HistoryStrategy s) nfa) :
     List (Thread s) :=
-  (frames st).filter fun t => ((fromNFA nfa).code[t.1]?).any Control.onFrontier
+  (frames st).filter fun t => (nfa.nodes[t.1]?).any NFA.Node.onFrontier
 
-private theorem fromNFA_get? (nfa : NFA) (pc : Fin nfa.size) :
-    (fromNFA nfa).code[pc.val]? = some (fromNode nfa[pc]) := by
-  simp [fromNFA, NFA.get_eq_nodes_get, show pc.val < nfa.nodes.size from pc.isLt]
+private theorem nodes_get? (nfa : NFA) (pc : Fin nfa.size) :
+    nfa.nodes[pc.val]? = some nfa[pc] := by
+  exact getElem?_pos nfa.nodes pc.val pc.isLt
 
 private theorem frames_insert {s : String} {nfa : NFA}
     (st : Regex.VM.SearchState (HistoryStrategy s) nfa) (pc : Fin nfa.size) (hm : pc ∉ st.states)
@@ -119,12 +119,12 @@ private theorem readyFrame_insert {s : String} {nfa : NFA}
     let node := nfa[pc]
     let updates := if εClosure.writeUpdate node then st.updates.set pc.val u pc.isLt else st.updates
     readyFrame (nfa := nfa) ⟨st.states.insert pc hm, updates⟩ = readyFrame st ++
-      (if (fromNode node).onFrontier then [(pc.val, historySlots u)] else []) := by
+      (if node.onFrontier then [(pc.val, historySlots u)] else []) := by
   dsimp only
   unfold readyFrame
   rw [frames_insert, List.filter_append]
-  simp only [List.filter_cons, List.filter_nil, fromNFA_get?, Option.any_some]
-  cases eq : nfa[pc] <;> simp [εClosure.writeUpdate, fromNode, Control.onFrontier]
+  simp only [List.filter_cons, List.filter_nil, nodes_get?, Option.any_some]
+  cases eq : nfa[pc] <;> simp [εClosure.writeUpdate, NFA.Node.onFrontier]
 
 
 /-- Refines production epsilon closure, including the exact order of the
@@ -133,7 +133,7 @@ private theorem epsilonClosure_projectsFrame {s : String} (nfa : NFA) (wf : nfa.
     (matched : Option (HistoryStrategy s).Update) (next : Regex.VM.SearchState (HistoryStrategy s) nfa)
     (stack : εStack (HistoryStrategy s) nfa) :
     let out := εClosure (HistoryStrategy s) nfa wf p matched next stack
-    ClosureFrameRun (fromNFA nfa).code p (seenStates next.states) (matched.map historySlots)
+    ClosureFrameRun nfa.nodes p (seenStates next.states) (matched.map historySlots)
       (readyFrame next) (projectStack stack) (seenStates out.2.states) (out.1.map historySlots) (readyFrame out.2) := by
   induction matched, next, stack using Regex.VM.εClosure.induct' (HistoryStrategy s) nfa wf p with
   | base matched next =>
@@ -147,17 +147,17 @@ private theorem epsilonClosure_projectsFrame {s : String} (nfa : NFA) (wf : nfa.
     cases next
     rw [εClosure, dite_eq_right hmem]
     dsimp only at ih hr ⊢
-    have atPC := fromNFA_get? nfa state
+    have atPC := nodes_get? nfa state
     have hpush := pushNext_projects nfa p nfa[state] (wf.inBounds _ state.isLt) update stack
     dsimp only [node, states', updates'] at ih
     rw [hpush, seenStates_insert, hr] at ih
     have hm : ((if nfa[state] = NFA.Node.done then matched <|> some update else matched).map historySlots) =
-        (if (fromNode nfa[state]).isAccept then matched.map historySlots <|> some (historySlots update)
+        (if nfa[state].isDone then matched.map historySlots <|> some (historySlots update)
           else matched.map historySlots) := by
-      cases eq : nfa[state] <;> cases matched <;> simp [fromNode, Control.isAccept]
+      cases eq : nfa[state] <;> cases matched <;> simp [NFA.Node.isDone_def]
     rw [hm] at ih
     apply ClosureFrameRun.visit (fun h => hmem ((seenStates_fin _ _).mp h)) atPC
-    simp only [NFA.Node.isDone_def, decide_eq_true_eq]
+    simp only [NFA.Node.isDone_def, decide_eq_true_eq] at ih ⊢
     dsimp only [matched'] at ih
     exact ih
 
@@ -167,10 +167,10 @@ private theorem stepChar_projectsFrame {s : String} (nfa : NFA) (wf : nfa.WellFo
     (p : Pos s) (ne : p ≠ s.endPos) (updates : Vector (HistoryStrategy s).Update nfa.size)
     (next : Regex.VM.SearchState (HistoryStrategy s) nfa) (pc : Fin nfa.size) :
     let out := Regex.VM.stepChar (HistoryStrategy s) nfa wf p ne updates next pc
-    match (fromNode nfa[pc]).consumeTarget p ne with
+    match nfa[pc].consumeTarget p ne with
     | none => out.1.map historySlots = none ∧
         seenStates out.2.states = seenStates next.states ∧ readyFrame out.2 = readyFrame next
-    | some k => ClosureFrameRun (fromNFA nfa).code (p.next ne) (seenStates next.states) none
+    | some k => ClosureFrameRun nfa.nodes (p.next ne) (seenStates next.states) none
         (readyFrame next) [(k, historySlots updates[pc])] (seenStates out.2.states)
         (out.1.map historySlots) (readyFrame out.2) := by
   let target : Option (Fin nfa.size) :=
@@ -178,16 +178,16 @@ private theorem stepChar_projectsFrame {s : String} (nfa : NFA) (wf : nfa.WellFo
     | .char c k => if p.get ne = c then some ⟨k, wf.inBounds' pc pc.isLt hn⟩ else none
     | .sparse cs k => if p.get ne ∈ cs then some ⟨k, wf.inBounds' pc pc.isLt hn⟩ else none
     | _ => none
-  have ht : target.map Fin.val = (fromNode nfa[pc]).consumeTarget p ne := by
+  have ht : target.map Fin.val = nfa[pc].consumeTarget p ne := by
     dsimp only [target]
     split
     · rename_i he
-      conv => rhs; rw [he]; simp only [fromNode, Control.consumeTarget]
+      conv => rhs; rw [he]; simp only [NFA.Node.consumeTarget]
       split <;> simp_all
     · rename_i he
-      conv => rhs; rw [he]; simp only [fromNode, Control.consumeTarget]
+      conv => rhs; rw [he]; simp only [NFA.Node.consumeTarget]
       split <;> simp_all
-    · cases he : nfa[pc] <;> simp_all [fromNode, Control.consumeTarget]
+    · cases he : nfa[pc] <;> simp_all [NFA.Node.consumeTarget]
   have out : Regex.VM.stepChar (HistoryStrategy s) nfa wf p ne updates next pc =
       target.elim (none, next) (fun k =>
         εClosure (HistoryStrategy s) nfa wf (p.next ne) none next [(updates[pc], k)]) := by
@@ -215,9 +215,9 @@ result represented by an already populated next frontier. -/
 private theorem stepChar_preserves_resume {s : String} (nfa : NFA) (wf : nfa.WellFormed)
     (p : Pos s) (ne : p ≠ s.endPos) (updates : Vector (HistoryStrategy s).Update nfa.size)
     (next : Regex.VM.SearchState (HistoryStrategy s) nfa) (pc : Fin nfa.size)
-    (notAccept : (fromNode nfa[pc]).isAccept = false)
-    (inv : FrontierCoverage (fromNFA nfa).code (p.next ne) [] (seenStates next.states) (readyFrame next)) :
-    let code := (fromNFA nfa).code
+    (notAccept : nfa[pc].isDone = false)
+    (inv : FrontierCoverage nfa.nodes (p.next ne) [] (seenStates next.states) (readyFrame next)) :
+    let code := nfa.nodes
     let out := Regex.VM.stepChar (HistoryStrategy s) nfa wf p ne updates next pc
     FrontierCoverage code (p.next ne) [] (seenStates out.2.states) (readyFrame out.2) ∧
       frameFirst (resumeFrame code (p.next ne)) (readyFrame out.2) =
@@ -225,14 +225,14 @@ private theorem stepChar_preserves_resume {s : String} (nfa : NFA) (wf : nfa.Wel
           resumeFrame code p (pc.val, historySlots updates[pc])) := by
   have hstep := stepChar_projectsFrame nfa wf p ne updates next pc
   dsimp only at hstep ⊢
-  have value : resumeFrame (fromNFA nfa).code p (pc.val, historySlots updates[pc]) =
-      ((fromNode nfa[pc]).consumeTarget p ne).bind (fun j =>
-        (explore (fromNFA nfa).code (budget (fromNFA nfa).code.size (p.next ne) [])
+  have value : resumeFrame nfa.nodes p (pc.val, historySlots updates[pc]) =
+      (nfa[pc].consumeTarget p ne).bind (fun j =>
+        (explore nfa.nodes (budget nfa.nodes.size (p.next ne) [])
           j (p.next ne) [] (historySlots updates[pc])).first) := by
-    simp only [resumeFrame, fromNFA_get? nfa pc, Option.any_some, notAccept,
+    simp only [resumeFrame, nodes_get? nfa pc, Option.any_some, notAccept,
       Bool.false_eq_true, ite_false, dite_eq_left ne, Option.bind_some]
   rw [value]
-  cases ht : (fromNode nfa[pc]).consumeTarget p ne with
+  cases ht : nfa[pc].consumeTarget p ne with
   | none =>
     rw [ht] at hstep
     obtain ⟨_, seenEq, readyEq⟩ := hstep
@@ -247,9 +247,9 @@ private theorem stepChar_preserves_resume {s : String} (nfa : NFA) (wf : nfa.Wel
 private theorem stepChar_accept_eq {s : String} (nfa : NFA) (wf : nfa.WellFormed)
     (p : Pos s) (ne : p ≠ s.endPos) (updates : Vector (HistoryStrategy s).Update nfa.size)
     (next : Regex.VM.SearchState (HistoryStrategy s) nfa) (pc : Fin nfa.size)
-    (emptyAccept : frameFirst (acceptAt (fromNFA nfa).code (p.next ne)) (readyFrame next) = none) :
+    (emptyAccept : frameFirst (acceptAt nfa.nodes (p.next ne)) (readyFrame next) = none) :
     let out := Regex.VM.stepChar (HistoryStrategy s) nfa wf p ne updates next pc
-    frameFirst (acceptAt (fromNFA nfa).code (p.next ne)) (readyFrame out.2) =
+    frameFirst (acceptAt nfa.nodes (p.next ne)) (readyFrame out.2) =
       out.1.map fun h => (p.next ne, historySlots h) := by
   have hs := stepChar_projectsFrame nfa wf p ne updates next pc
   dsimp only at hs ⊢
@@ -275,28 +275,28 @@ private theorem frames_drop_count {s : String} {nfa : NFA}
 
 private theorem resumeFrame_readyFrame {s : String} {nfa : NFA} (p : Pos s)
     (st : Regex.VM.SearchState (HistoryStrategy s) nfa) :
-    frameFirst (resumeFrame (fromNFA nfa).code p) (readyFrame st) =
-      frameFirst (resumeFrame (fromNFA nfa).code p) (frames st) := by
+    frameFirst (resumeFrame nfa.nodes p) (readyFrame st) =
+      frameFirst (resumeFrame nfa.nodes p) (frames st) := by
   unfold readyFrame
   apply frameFirst_filter
   intro t ht
   unfold resumeFrame
-  cases hi : (fromNFA nfa).code[t.1]? with
+  cases hi : nfa.nodes[t.1]? with
   | none => simp
   | some inst =>
-    cases inst <;> simp_all [Control.onFrontier, Control.isAccept, Control.consumeTarget]
+    cases inst <;> simp_all [NFA.Node.onFrontier, NFA.Node.isDone_def, NFA.Node.consumeTarget]
 
 private theorem acceptAt_readyFrame {s : String} {nfa : NFA} (p : Pos s)
     (st : Regex.VM.SearchState (HistoryStrategy s) nfa) :
-    frameFirst (acceptAt (fromNFA nfa).code p) (readyFrame st) =
-      frameFirst (acceptAt (fromNFA nfa).code p) (frames st) := by
+    frameFirst (acceptAt nfa.nodes p) (readyFrame st) =
+      frameFirst (acceptAt nfa.nodes p) (frames st) := by
   unfold readyFrame
   apply frameFirst_filter
   intro t ht
   unfold acceptAt
-  cases hi : (fromNFA nfa).code[t.1]? with
+  cases hi : nfa.nodes[t.1]? with
   | none => simp
-  | some inst => cases inst <;> simp_all [Control.onFrontier, Control.isAccept]
+  | some inst => cases inst <;> simp_all [NFA.Node.onFrontier, NFA.Node.isDone_def]
 
 private theorem frames_of_empty {s : String} {nfa : NFA}
     (st : Regex.VM.SearchState (HistoryStrategy s) nfa) (h : st.states.isEmpty) : frames st = [] := by

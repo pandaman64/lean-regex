@@ -9,20 +9,17 @@ public section
 
 namespace Regex.Data.Expr.Ordered
 
-def budget {s : String} (size : Nat) (p : Pos s) (seen : List Nat) : Nat :=
-  Linden.remaining p * (size + 1) + (size - seen.length) + 1
-
 theorem bytes_next_lt {s : String} {p : Pos s} (h : p ≠ s.endPos) :
-    Linden.remaining (p.next h) < Linden.remaining p := by
+    remaining (p.next h) < remaining p := by
   have h₁ : p.offset.byteIdx < (p.next h).offset.byteIdx := by
     simpa [Pos.lt_iff, Pos.Raw.lt_iff] using (Pos.lt_next (h := h))
   have h₂ := Pos.byteIdx_offset_le_utf8ByteSize (p := p.next h)
-  unfold Linden.remaining
+  unfold remaining
   omega
 
 /-- Once sufficiently fuelled, the ordered tree does not depend on the fuel.
 The invariant tracks both remaining input bytes and unvisited local controls. -/
-theorem explore_stable {s : String} {code : Array Control} {n m pc : Nat} {p : Pos s}
+theorem explore_stable {s : String} {code : Array NFA.Node} {n m pc : Nat} {p : Pos s}
     {seen : List Nat} {slots : Slots s} (hn : budget code.size p seen ≤ n)
     (hm : budget code.size p seen ≤ m) (hd : seen.Nodup)
     (hb : ∀ j ∈ seen, j < code.size) :
@@ -57,7 +54,7 @@ theorem explore_stable {s : String} {code : Array Control} {n m pc : Nat} {p : P
         have advance (h : p ≠ s.endPos) {next : Nat} :
             explore code n next (p.next h) [] slots = explore code m next (p.next h) [] slots := by
           have hlt := bytes_next_lt h
-          have hmul := Nat.mul_le_mul_right (code.size + 1) (show Linden.remaining (p.next h) + 1 ≤ Linden.remaining p by omega)
+          have hmul := Nat.mul_le_mul_right (code.size + 1) (show remaining (p.next h) + 1 ≤ remaining p by omega)
           rw [Nat.add_mul, Nat.one_mul] at hmul
           have hbudget : budget code.size (p.next h) [] < budget code.size p seen := by
             simp only [budget, List.length_nil, Nat.sub_zero]
@@ -65,15 +62,15 @@ theorem explore_stable {s : String} {code : Array Control} {n m pc : Nat} {p : P
           exact ih (by omega) (by omega) (by simp) (by simp)
         cases instruction <;> simp only [explore, hp, hc, ite_false]
         · exact stay
-        · rw [stay, stay]
         · split <;> first | exact stay | rfl
         · split
           next h => split <;> first | exact advance h | rfl
           next => rfl
+        · rw [stay, stay]
+        · exact stay
         · split
           next h => split <;> first | exact advance h | rfl
           next => rfl
-        · exact stay
 
 end Regex.Data.Expr.Ordered
 

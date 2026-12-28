@@ -1,7 +1,6 @@
 module
 
 import all Regex.VM.Basic
-public import RegexCorrectnessVibe.Linden
 public import Regex.VM
 
 open String (Pos)
@@ -76,28 +75,5 @@ theorem captureAnchoredWithEnd_erase {s : String} (σ : Strategy s) (nfa : NFA)
   cases matched <;> rfl
 
 end Regex.VM
-
-namespace Regex.Data.Expr.Linden
-
-/-- All original group tags are strictly below this bound. -/
-def captureBound : Expr → Nat
-  | .group tag e => max (tag + 1) (captureBound e)
-  | .concat l r | .alternate l r => max (captureBound l) (captureBound r)
-  | .star _ e => captureBound e
-  | _ => 0
-
-/-- Observe the real VM steps from `p`. A fresh synthetic group records the
-whole match's endpoint; it is not included in the reported capture slots. -/
-def observeAnchored {s : String} (e : Expr) (p : Pos s) (tags : List Nat) : Observation := do
-  let bound := captureBound e
-  let hist ← Regex.VM.captureAnchored (Regex.HistoryStrategy s)
-    (Regex.NFA.compile (.group bound e)) Regex.NFA.compile_wf p
-  let writes := (show List (Nat × Pos s) from hist).reverse
-  let get := fun i => (writes.find? (fun x => x.1 == i)).map (fun x => x.2.offset.byteIdx)
-  let q ← get (2 * bound + 1)
-  return (q, tags.map fun tag => if tag < bound then
-    (do return (← get (2 * tag), ← get (2 * tag + 1))) else none)
-
-end Regex.Data.Expr.Linden
 
 end

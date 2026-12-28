@@ -5,6 +5,7 @@ public import RegexCorrectness.Regex.Basic
 import RegexCorrectness.Regex.OptimizationInfo
 import Regex.Data.String
 
+open Regex (NFA)
 open String (Pos)
 
 public section
@@ -13,7 +14,7 @@ namespace Regex.Data.Expr.Ordered
 
 /-- Skipping `[p, q)` preserves the start, endpoint, and slots of the first
 ordered result if no anchored search succeeds in that interval. -/
-theorem firstAtOrAfter_eq_of_skip {s : String} {code : Array Control} {entry : Nat}
+theorem firstAtOrAfter_eq_of_skip {s : String} {code : Array NFA.Node} {entry : Nat}
     {p q : Pos s} (hpq : p ≤ q)
     (skip : ∀ r, p ≤ r → r < q → anchoredFirst code entry r = none) :
     firstAtOrAfter code entry p = firstAtOrAfter code entry q := by
@@ -29,7 +30,7 @@ termination_by p
 anchored success witnesses a capture of the search regex's expression. The
 witness need not relate the path's slots to the capture groups. -/
 theorem firstAtOrAfter_eq_of_findStart {s : String} {re : Regex} (isr : re.IsSearchRegex)
-    {code : Array Control} {entry : Nat} (p : Pos s)
+    {code : Array NFA.Node} {entry : Nat} (p : Pos s)
     (captures : ∀ (r e : Pos s) (slots : Slots s),
       anchoredFirst code entry r = some (e, slots) → ∃ groups, isr.expr.Captures r e groups) :
     firstAtOrAfter code entry p =

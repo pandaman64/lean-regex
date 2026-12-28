@@ -21,9 +21,9 @@ open Regex.Data.Expr.Ordered
 theorem captureNextBuf_eq_firstAtOrAfter {re : Regex} (isr : re.IsSearchRegex)
     (pike : re.useBacktracker = false) {s : String} (n : Nat) (p : Pos s) :
     re.captureNextBuf n p =
-      (firstAtOrAfter (fromNFA re.nfa).code re.nfa.start p).map
+      (firstAtOrAfter re.nfa.nodes re.nfa.start p).map
         (fun (_, _, slots) => slotsBuffer n slots) := by
-  have skip := firstAtOrAfter_eq_of_findStart isr (code := (fromNFA re.nfa).code)
+  have skip := firstAtOrAfter_eq_of_findStart isr (code := re.nfa.nodes)
     (entry := re.nfa.start) p (by
       intro a b slots hit
       rw [isr.nfa_eq] at hit
@@ -35,7 +35,7 @@ theorem captureNextBuf_eq_firstAtOrAfter {re : Regex} (isr : re.IsSearchRegex)
 /-- Group zero uses the chosen search start and the endpoint of its winning path. -/
 theorem get_zero_of_firstAtOrAfter {re : Regex} (isr : re.IsSearchRegex)
     {s : String} {p a b : Pos s} {slots : Slots s} {n : Nat} (hn : 1 < n)
-    (hit : firstAtOrAfter (fromNFA re.nfa).code re.nfa.start p = some (a, b, slots)) :
+    (hit : firstAtOrAfter re.nfa.nodes re.nfa.start p = some (a, b, slots)) :
     ∃ le : a ≤ b, (⟨(slotsBuffer n slots).toArray⟩ : CapturedGroups s).get 0 = some ⟨s, a, b, le⟩ := by
   have anchored := (firstAtOrAfter_some_iff.mp hit).2.1
   rw [isr.nfa_eq] at anchored
@@ -51,13 +51,13 @@ theorem get_zero_of_firstAtOrAfter {re : Regex} (isr : re.IsSearchRegex)
 result, projected to its entire capture buffer (including unset slots). -/
 theorem capture_eq_firstAtOrAfter {re : Regex} (isr : re.IsSearchRegex)
     (pike : re.useBacktracker = false) (s : String) :
-    re.capture s = (firstAtOrAfter (fromNFA re.nfa).code re.nfa.start s.startPos).map
+    re.capture s = (firstAtOrAfter re.nfa.nodes re.nfa.start s.startPos).map
       (fun (_, _, slots) => ⟨(slotsBuffer (re.maxTag + 1) slots).toArray⟩) := by
   have hn : 1 < re.maxTag + 1 := by have := isr.le_maxTag; omega
   unfold Regex.capture Regex.captures Captures.next?
   simp only [String.startPosPlusOne, PosPlusOne.isValid_pos, ↓reduceDIte, PosPlusOne.asPos_pos]
   rw [isr.captureNextBuf_eq_firstAtOrAfter pike]
-  cases hit : firstAtOrAfter (fromNFA re.nfa).code re.nfa.start s.startPos with
+  cases hit : firstAtOrAfter re.nfa.nodes re.nfa.start s.startPos with
   | none => rfl
   | some matchResult =>
     obtain ⟨a, b, slots⟩ := matchResult

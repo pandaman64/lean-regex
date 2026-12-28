@@ -36,7 +36,7 @@ open Regex.Data.Expr.Ordered
 theorem captureNextBuf_eq_firstAtOrAfter {s : String} (nfa : NFA) (wf : nfa.WellFormed)
     (n : Nat) (p : Pos s) :
     captureNextBuf nfa wf n p =
-      (firstAtOrAfter (fromNFA nfa).code nfa.start p).map (fun (_, _, slots) => slotsBuffer n slots) := by
+      (firstAtOrAfter nfa.nodes nfa.start p).map (fun (_, _, slots) => slotsBuffer n slots) := by
   have eq := congrArg (Option.map (slotsBuffer (s := s) n)) (captureNext_eq_firstAtOrAfter_slots nfa wf p)
   rw [captureNextBuf, ← captureNext.refines (pos := p) (nfa := nfa) (wf := wf) (bufferSize := n)]
   simpa only [Option.map_map, Function.comp_def, slotsBuffer_historySlots] using eq

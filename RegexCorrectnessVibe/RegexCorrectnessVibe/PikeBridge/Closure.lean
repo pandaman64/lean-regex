@@ -21,41 +21,41 @@ private theorem isSome_choice {α : Type} (a b : Option α) :
 
 /-- Full capture state retained by ordered search. Writes only affect the
 payload, not whether a suffix succeeds. -/
-theorem explore_isSome_slots {s : String} (code : Array Control) (fuel pc : Nat)
+theorem explore_isSome_slots {s : String} (code : Array NFA.Node) (fuel pc : Nat)
     (p : Pos s) (seen : List Nat) (a b : Slots s) :
     (explore code fuel pc p seen a).first.isSome = (explore code fuel pc p seen b).first.isSome := by
   induction fuel generalizing pc p seen a b with
   | zero => rfl
   | succ fuel ih =>
     by_cases hv : pc ∈ seen
-    · simp [explore, hv, Linden.Tree.first]
+    · simp [explore, hv, Tree.first]
     cases h : code[pc]? with
-    | none => simp [explore, hv, h, Linden.Tree.first]
+    | none => simp [explore, hv, h, Tree.first]
     | some node =>
-      cases node <;> simp only [explore, hv, ite_false, h, Linden.Tree.first, isSome_choice] <;> try rfl
+      cases node <;> simp only [explore, hv, ite_false, h, Tree.first, isSome_choice] <;> try rfl
       · exact ih _ _ _ _ _
-      · rw [ih _ _ _ a b, ih _ _ _ a b]
       · split <;> first | exact ih _ _ _ _ _ | rfl
       · split
         next hp => split <;> first | exact ih _ _ _ _ _ | rfl
         next => rfl
+      · rw [ih _ _ _ a b, ih _ _ _ a b]
+      · exact ih _ _ _ _ _
       · split
         next hp => split <;> first | exact ih _ _ _ _ _ | rfl
         next => rfl
-      · exact ih _ _ _ _ _
 
 abbrev Thread (s : String) := Nat × Slots s
 
 /-- Observe the first successful continuation in an ordered list of threads.
 Each entry here uses the same path history, position and fuel. -/
-def firstThread {s : String} (code : Array Control) (fuel : Nat) (p : Pos s) (seen : List Nat) :
+def firstThread {s : String} (code : Array NFA.Node) (fuel : Nat) (p : Pos s) (seen : List Nat) :
     List (Thread s) → Option (Pos s × Slots s)
   | [] => none
   | (pc, caps) :: rest => (explore code fuel pc p seen caps).first <|> firstThread code fuel p seen rest
 
 /-- Removing a later duplicate keeps the *whole* first result, not merely
 its endpoint or success bit. The common visited history is essential. -/
-theorem firstThread_drop_later {s : String} (code : Array Control) (fuel pc : Nat)
+theorem firstThread_drop_later {s : String} (code : Array NFA.Node) (fuel pc : Nat)
     (p : Pos s) (seen : List Nat) (a b : Slots s) (before between after : List (Thread s)) :
     firstThread code fuel p seen (before ++ (pc, a) :: between ++ (pc, b) :: after) =
       firstThread code fuel p seen (before ++ (pc, a) :: between ++ after) := by
@@ -82,24 +82,20 @@ theorem firstThread_drop_later {s : String} (code : Array Control) (fuel pc : Na
 
 /-- SparseSet lookup is not involved in this local correspondence. These
 are the ordered epsilon successors before visited-state pruning. -/
-def epsilonChildren {s : String} (p : Pos s) (slots : Slots s) : Control → List (Thread s)
-  | .jump next => [(next, slots)]
-  | .choice l r => [(l, slots), (r, slots)]
+def epsilonChildren {s : String} (p : Pos s) (slots : Slots s) : NFA.Node → List (Thread s)
+  | .epsilon next => [(next, slots)]
+  | .split l r => [(l, slots), (r, slots)]
   | .anchor a next => if a.test p then [(next, slots)] else []
-  | .write i next => [(next, fun j => if j = i then some p else slots j)]
+  | .save i next => [(next, fun j => if j = i then some p else slots j)]
   | _ => []
 
-def Control.isAccept : Control → Bool
-  | .accept => true
-  | _ => false
-
-def Control.onFrontier : Control → Bool
-  | .accept | .char .. | .classes .. => true
+def _root_.Regex.NFA.Node.onFrontier : NFA.Node → Bool
+  | .done | .char .. | .sparse .. => true
   | _ => false
 
 /-- Ordered epsilon-worklist semantics with the consuming frontier and
 accept markers retained. -/
-inductive ClosureFrameRun {s : String} (code : Array Control) (p : Pos s) :
+inductive ClosureFrameRun {s : String} (code : Array NFA.Node) (p : Pos s) :
     (Nat → Prop) → Option (Slots s) → List (Thread s) → List (Thread s) →
     (Nat → Prop) → Option (Slots s) → List (Thread s) → Prop where
   | done (seen : Nat → Prop) (matched : Option (Slots s)) (ready : List (Thread s)) :
@@ -110,13 +106,13 @@ inductive ClosureFrameRun {s : String} (code : Array Control) (p : Pos s) :
   | visit {seen matched ready pc slots rest seen' matched' ready' inst} (h : ¬seen pc)
       (atPC : code[pc]? = some inst)
       (tail : ClosureFrameRun code p (fun i => i = pc ∨ seen i)
-        (if inst.isAccept then matched <|> some slots else matched)
+        (if inst.isDone then matched <|> some slots else matched)
         (ready ++ if inst.onFrontier then [(pc, slots)] else [])
         (epsilonChildren p slots inst ++ rest) seen' matched' ready') :
     ClosureFrameRun code p seen matched ready ((pc, slots) :: rest) seen' matched' ready'
 
 /-- The worklist determines the winning slots and the entire ordered frontier. -/
-theorem ClosureFrameRun.deterministic {s : String} {code : Array Control} {p : Pos s}
+theorem ClosureFrameRun.deterministic {s : String} {code : Array NFA.Node} {p : Pos s}
     {seen matched ready pending end₁ end₂ out₁ out₂ ready₁ ready₂}
     (left : ClosureFrameRun code p seen matched ready pending end₁ out₁ ready₁)
     (right : ClosureFrameRun code p seen matched ready pending end₂ out₂ ready₂) :
@@ -135,10 +131,10 @@ theorem ClosureFrameRun.deterministic {s : String} {code : Array Control} {p : P
       cases same
       exact ih r
 
-/-- The graph transition at a consuming control, before epsilon closure. -/
-def Control.consumeTarget {s : String} (p : Pos s) (ne : p ≠ s.endPos) : Control → Option Nat
+/-- The node transition at a consuming boundary, before epsilon closure. -/
+def _root_.Regex.NFA.Node.consumeTarget {s : String} (p : Pos s) (ne : p ≠ s.endPos) : NFA.Node → Option Nat
   | .char c k => if p.get ne = c then some k else none
-  | .classes cs k => if p.get ne ∈ cs then some k else none
+  | .sparse cs k => if p.get ne ∈ cs then some k else none
   | _ => none
 
 /-- The first successful entry in a frontier, for an arbitrary continuation. -/
@@ -164,7 +160,7 @@ theorem frameFirst_eq_none {s : String} {α : Type} {k : Thread s → Option α}
 
 /-- Evaluate one position using path-local cycle guards. The supplied
 continuation interprets accept and consuming controls, not epsilon edges. -/
-def epsilonFirst {s : String} {α : Type} (code : Array Control) (p : Pos s)
+def epsilonFirst {s : String} {α : Type} (code : Array NFA.Node) (p : Pos s)
     (k : Thread s → Option α) : Nat → List Nat → Thread s → Option α
   | 0, _, _ => none
   | fuel + 1, localSeen, t =>
@@ -178,7 +174,7 @@ def epsilonFirst {s : String} {α : Type} (code : Array Control) (p : Pos s)
 /-- During epsilon DFS, `active` contains the unfinished ancestors. Only
 finished states need coverage: their successors were seen and their boundary
 threads are represented in `ready`. -/
-structure FrontierCoverage {s : String} (code : Array Control) (p : Pos s)
+structure FrontierCoverage {s : String} (code : Array NFA.Node) (p : Pos s)
     (active : List Nat) (seen : Nat → Prop) (ready : List (Thread s)) : Prop where
   active_seen : ∀ pc ∈ active, seen pc
   children_seen : ∀ {pc inst} (slots : Slots s), seen pc → pc ∉ active →
@@ -189,7 +185,7 @@ structure FrontierCoverage {s : String} (code : Array Control) (p : Pos s)
 /-- If the accumulated frontier has no successful continuation, another
 path-local visit to any shared-seen control cannot produce one. Capture
 independence is required only for failure, not for the result payload. -/
-theorem FrontierCoverage.covered_failure {s : String} {α : Type} {code : Array Control}
+theorem FrontierCoverage.covered_failure {s : String} {α : Type} {code : Array NFA.Node}
     {p : Pos s} {active seen ready} (inv : FrontierCoverage code p active seen ready)
     (k : Thread s → Option α)
     (sameFailure : ∀ pc a b, k (pc, a) = none → k (pc, b) = none)
@@ -226,7 +222,7 @@ theorem FrontierCoverage.covered_failure {s : String} {α : Type} {code : Array 
 /-- The same closure traversal with the recursive call on a node's children
 separated from the call on its siblings. This exposes the lifetime of a DFS
 ancestor without changing the order or the capture states. -/
-inductive ClosureBatch {s : String} (code : Array Control) (p : Pos s) :
+inductive ClosureBatch {s : String} (code : Array NFA.Node) (p : Pos s) :
     (Nat → Prop) → List (Thread s) → List (Thread s) → (Nat → Prop) → List (Thread s) → Prop where
   | done (seen ready) : ClosureBatch code p seen ready [] seen ready
   | skip {seen ready t rest seen' ready'} (hit : seen t.1)
@@ -239,7 +235,7 @@ inductive ClosureBatch {s : String} (code : Array Control) (p : Pos s) :
       (siblings : ClosureBatch code p seen₁ ready₁ rest seen₂ ready₂) :
       ClosureBatch code p seen ready (t :: rest) seen₂ ready₂
 
-theorem ClosureBatch.split {s : String} {code : Array Control} {p : Pos s}
+theorem ClosureBatch.split {s : String} {code : Array NFA.Node} {p : Pos s}
     {seen ready l r seen' ready'} (run : ClosureBatch code p seen ready (l ++ r) seen' ready') :
     ∃ mid frame, ClosureBatch code p seen ready l mid frame ∧ ClosureBatch code p mid frame r seen' ready' := by
   induction l generalizing seen ready with
@@ -253,7 +249,7 @@ theorem ClosureBatch.split {s : String} {code : Array Control} {p : Pos s}
       obtain ⟨mid, frame, left, right⟩ := ih siblings
       exact ⟨mid, frame, .visit fresh atPC children left, right⟩
 
-theorem ClosureFrameRun.toBatch {s : String} {code : Array Control} {p : Pos s}
+theorem ClosureFrameRun.toBatch {s : String} {code : Array NFA.Node} {p : Pos s}
     {seen matched ready pending seen' matched' ready'}
     (run : ClosureFrameRun code p seen matched ready pending seen' matched' ready') :
     ClosureBatch code p seen ready pending seen' ready' := by
@@ -264,7 +260,7 @@ theorem ClosureFrameRun.toBatch {s : String} {code : Array Control} {p : Pos s}
     obtain ⟨_, _, children, siblings⟩ := ih.split
     exact .visit fresh atPC children siblings
 
-theorem ClosureBatch.seen_mono {s : String} {code : Array Control} {p : Pos s}
+theorem ClosureBatch.seen_mono {s : String} {code : Array NFA.Node} {p : Pos s}
     {seen ready pending seen' ready'} (run : ClosureBatch code p seen ready pending seen' ready') :
     ∀ pc, seen pc → seen' pc := by
   induction run with
@@ -272,7 +268,7 @@ theorem ClosureBatch.seen_mono {s : String} {code : Array Control} {p : Pos s}
   | skip _ _ ih => exact ih
   | visit _ _ _ _ ih₁ ih₂ => exact fun pc h => ih₂ pc (ih₁ pc (.inr h))
 
-theorem ClosureBatch.pending_seen {s : String} {code : Array Control} {p : Pos s}
+theorem ClosureBatch.pending_seen {s : String} {code : Array NFA.Node} {p : Pos s}
     {seen ready pending seen' ready'} (run : ClosureBatch code p seen ready pending seen' ready') :
     ∀ t ∈ pending, seen' t.1 := by
   induction run with
@@ -288,7 +284,7 @@ theorem ClosureBatch.pending_seen {s : String} {code : Array Control} {p : Pos s
     · exact siblings.seen_mono _ (children.seen_mono _ (.inl rfl))
     · exact ih _ hm
 
-theorem ClosureBatch.ready_prefix {s : String} {code : Array Control} {p : Pos s}
+theorem ClosureBatch.ready_prefix {s : String} {code : Array NFA.Node} {p : Pos s}
     {seen ready pending seen' ready'} (run : ClosureBatch code p seen ready pending seen' ready') :
     ∃ suffix, ready' = ready ++ suffix := by
   induction run with
@@ -300,8 +296,8 @@ theorem ClosureBatch.ready_prefix {s : String} {code : Array Control} {p : Pos s
     exact ⟨(if inst.onFrontier then [t] else []) ++ suffix₁ ++ suffix₂, by
       rw [h₂, h₁]; simp only [List.append_assoc]⟩
 
-private theorem FrontierCoverage.push {s : String} {code : Array Control} {p : Pos s}
-    {active seen ready} (inv : FrontierCoverage code p active seen ready) (t : Thread s) (inst : Control) :
+private theorem FrontierCoverage.push {s : String} {code : Array NFA.Node} {p : Pos s}
+    {active seen ready} (inv : FrontierCoverage code p active seen ready) (t : Thread s) (inst : NFA.Node) :
     FrontierCoverage code p (t.1 :: active) (fun pc => pc = t.1 ∨ seen pc)
       (ready ++ if inst.onFrontier then [t] else []) := by
   constructor
@@ -317,14 +313,14 @@ private theorem FrontierCoverage.push {s : String} {code : Array Control} {p : P
     obtain ⟨caps, hm⟩ := inv.boundary_ready (hs.resolve_left hn) (fun h => ha (List.mem_cons_of_mem _ h)) hi hb
     exact ⟨caps, List.mem_append_left _ hm⟩
 
-private theorem epsilonChildren_pc {s : String} (p : Pos s) (inst : Control) (a b : Slots s)
+private theorem epsilonChildren_pc {s : String} (p : Pos s) (inst : NFA.Node) (a b : Slots s)
     {t : Thread s} (hm : t ∈ epsilonChildren p a inst) :
     ∃ u ∈ epsilonChildren p b inst, u.1 = t.1 := by
   cases inst <;> simp_all [epsilonChildren]
   · rcases hm with h | h <;> subst t <;> simp
 
-private theorem FrontierCoverage.pop {s : String} {code : Array Control} {p : Pos s}
-    {active ready ready'} {seen seen' : Nat → Prop} {t : Thread s} {inst : Control}
+private theorem FrontierCoverage.pop {s : String} {code : Array NFA.Node} {p : Pos s}
+    {active ready ready'} {seen seen' : Nat → Prop} {t : Thread s} {inst : NFA.Node}
     (atPC : code[t.1]? = some inst)
     (inv : FrontierCoverage code p (t.1 :: active) seen' ready')
     (run : ClosureBatch code p (fun pc => pc = t.1 ∨ seen pc)
@@ -354,7 +350,7 @@ private theorem FrontierCoverage.pop {s : String} {code : Array Control} {p : Po
 /-- A whole batch appends the same first result as path-local DFS, even
 though it prunes against a shared set. The already accumulated frontier is
 part of the observation, so a later visit need not agree in isolation. -/
-theorem ClosureBatch.preserves_first {s : String} {α : Type} {code : Array Control}
+theorem ClosureBatch.preserves_first {s : String} {α : Type} {code : Array NFA.Node}
     {p : Pos s} {seen ready pending seen' ready'}
     (run : ClosureBatch code p seen ready pending seen' ready')
     (k : Thread s → Option α)
@@ -396,16 +392,16 @@ theorem ClosureBatch.preserves_first {s : String} {α : Type} {code : Array Cont
       rw [eq₂, eq₁, frameFirst_append]
       simp only [frameFirst, epsilonFirst, ite_eq_right ha, atPC, assoc]
       by_cases hf : inst.onFrontier = true
-      · have he : epsilonChildren p t.2 inst = [] := by cases inst <;> simp_all [Control.onFrontier, epsilonChildren]
+      · have he : epsilonChildren p t.2 inst = [] := by cases inst <;> simp_all [NFA.Node.onFrontier, epsilonChildren]
         simp only [ite_eq_left hf, he, frameFirst, assoc]
         cases k t <;> rfl
       · simp only [ite_eq_right hf, frameFirst]
         cases frameFirst k ready <;> rfl
 
-private def acceptAt {s : String} (code : Array Control) (p : Pos s) (t : Thread s) : Option (Pos s × Slots s) :=
-  if (code[t.1]?).any Control.isAccept then some (p, t.2) else none
+private def acceptAt {s : String} (code : Array NFA.Node) (p : Pos s) (t : Thread s) : Option (Pos s × Slots s) :=
+  if (code[t.1]?).any NFA.Node.isDone then some (p, t.2) else none
 
-private theorem ClosureFrameRun.accept_eq {s : String} {code : Array Control}
+private theorem ClosureFrameRun.accept_eq {s : String} {code : Array NFA.Node}
     {p : Pos s} {seen matched ready pending seen' matched' ready'}
     (run : ClosureFrameRun code p seen matched ready pending seen' matched' ready')
     (eq : frameFirst (acceptAt code p) ready = matched.map fun h => (p, h)) :
@@ -417,26 +413,26 @@ private theorem ClosureFrameRun.accept_eq {s : String} {code : Array Control}
     apply ih
     rw [frameFirst_append, eq]
     cases inst <;> cases matched <;>
-      simp [Control.isAccept, Control.onFrontier, frameFirst, acceptAt, atPC]
+      simp [NFA.Node.isDone_def, NFA.Node.onFrontier, frameFirst, acceptAt, atPC]
 
 /-- The continuation of a frontier thread, using a new path history and a
 sufficient fuel budget if it advances the input. -/
-def resumeFrame {s : String} (code : Array Control) (p : Pos s) (t : Thread s) :
+def resumeFrame {s : String} (code : Array NFA.Node) (p : Pos s) (t : Thread s) :
     Option (Pos s × Slots s) :=
-  if (code[t.1]?).any Control.isAccept then some (p, t.2) else
+  if (code[t.1]?).any NFA.Node.isDone then some (p, t.2) else
     if h : p ≠ s.endPos then
-      ((code[t.1]?).bind (Control.consumeTarget p h)).bind fun pc =>
+      ((code[t.1]?).bind (NFA.Node.consumeTarget p h)).bind fun pc =>
         (explore code (budget code.size (p.next h) []) pc (p.next h) [] t.2).first
     else none
 
-theorem resumeFrame_sameFailure {s : String} (code : Array Control) (p : Pos s)
+theorem resumeFrame_sameFailure {s : String} (code : Array NFA.Node) (p : Pos s)
     (pc : Nat) (a b : Slots s) : resumeFrame code p (pc, a) = none → resumeFrame code p (pc, b) = none := by
   unfold resumeFrame
   split
   · simp
   · split
     next h =>
-      cases (code[pc]?).bind (Control.consumeTarget p h) with
+      cases (code[pc]?).bind (NFA.Node.consumeTarget p h) with
       | none => simp
       | some j =>
         have hs := explore_isSome_slots code (budget code.size (p.next h) []) j (p.next h) [] a b
@@ -447,7 +443,7 @@ theorem resumeFrame_sameFailure {s : String} (code : Array Control) (p : Pos s)
     · simp
 
 /-- Split the DFS at its first consuming or accepting boundary. -/
-theorem epsilonFirst_resume_eq_explore {s : String} {code : Array Control} {p : Pos s}
+theorem epsilonFirst_resume_eq_explore {s : String} {code : Array NFA.Node} {p : Pos s}
     {fuel : Nat} {seen : List Nat} {t : Thread s} (enough : budget code.size p seen ≤ fuel)
     (distinct : seen.Nodup) (bounded : ∀ j ∈ seen, j < code.size) :
     epsilonFirst code p (resumeFrame code p) fuel seen t = (explore code fuel t.1 p seen t.2).first := by
@@ -455,9 +451,9 @@ theorem epsilonFirst_resume_eq_explore {s : String} {code : Array Control} {p : 
   | zero => rfl
   | succ n ih =>
     by_cases hv : t.1 ∈ seen
-    · simp [epsilonFirst, explore, hv, Linden.Tree.first]
+    · simp [epsilonFirst, explore, hv, Tree.first]
     cases hi : code[t.1]? with
-    | none => simp [epsilonFirst, explore, hv, hi, Linden.Tree.first]
+    | none => simp [epsilonFirst, explore, hv, hi, Tree.first]
     | some inst =>
       have hb := (Array.getElem?_eq_some_iff.mp hi).choose
       have nd : (t.1 :: seen).Nodup := List.nodup_cons.mpr ⟨hv, distinct⟩
@@ -476,23 +472,23 @@ theorem epsilonFirst_resume_eq_explore {s : String} {code : Array Control} {p : 
       have advance (h : p ≠ s.endPos) (j : Nat) :
           explore code (budget code.size (p.next h) []) j (p.next h) [] t.2 =
           explore code n j (p.next h) [] t.2 := by
-        have hlt : Linden.remaining (p.next h) + 1 ≤ Linden.remaining p := bytes_next_lt h
+        have hlt : remaining (p.next h) + 1 ≤ remaining p := bytes_next_lt h
         have hmul := Nat.mul_le_mul_right (code.size + 1) hlt
         rw [Nat.add_mul, Nat.one_mul] at hmul
         apply explore_stable (Nat.le_refl _) _ (by simp) (by simp)
         simp only [budget, List.length_nil, Nat.sub_zero] at enough ⊢
         omega
-      cases inst <;> simp [epsilonFirst, explore, hv, hi, Linden.Tree.first, Control.onFrontier,
-        epsilonChildren, resumeFrame, frameFirst, stay, Control.isAccept]
-      · split <;> simp [frameFirst, stay, Linden.Tree.first]
-      · by_cases hp : p = s.endPos <;> simp [hp, Control.consumeTarget, Linden.Tree.first, advance]
-        split <;> simp_all [Linden.Tree.first]
-      · by_cases hp : p = s.endPos <;> simp [hp, Control.consumeTarget, Linden.Tree.first, advance]
-        split <;> simp_all [Linden.Tree.first]
+      cases inst <;> simp [epsilonFirst, explore, hv, hi, Tree.first, NFA.Node.onFrontier,
+        epsilonChildren, resumeFrame, frameFirst, stay, NFA.Node.isDone_def]
+      · split <;> simp [frameFirst, stay, Tree.first]
+      · by_cases hp : p = s.endPos <;> simp [hp, NFA.Node.consumeTarget, Tree.first, advance]
+        split <;> simp_all [Tree.first]
+      · by_cases hp : p = s.endPos <;> simp [hp, NFA.Node.consumeTarget, Tree.first, advance]
+        split <;> simp_all [Tree.first]
 
 /-- A full epsilon batch preserves DFS priority with the concrete
 character-consuming continuation, at any input position. -/
-theorem ClosureBatch.preserves_resume {s : String} {code : Array Control} {p : Pos s}
+theorem ClosureBatch.preserves_resume {s : String} {code : Array NFA.Node} {p : Pos s}
     {seen ready pending seen' ready'} (run : ClosureBatch code p seen ready pending seen' ready')
     (inv : FrontierCoverage code p [] seen ready) :
     FrontierCoverage code p [] seen' ready' ∧
@@ -513,7 +509,7 @@ theorem ClosureBatch.preserves_resume {s : String} {code : Array Control} {p : P
 
   exact ⟨cov, by rw [eq, same]⟩
 
-private theorem resume_some_of_accept {s : String} {code : Array Control} {p : Pos s}
+private theorem resume_some_of_accept {s : String} {code : Array NFA.Node} {p : Pos s}
     {ts : List (Thread s)} (h : (frameFirst (acceptAt code p) ts).isSome) :
     (frameFirst (resumeFrame code p) ts).isSome := by
   cases hf : frameFirst (resumeFrame code p) ts with
@@ -537,7 +533,7 @@ private theorem frameFirst_filter {s : String} {α : Type} (k : Thread s → Opt
     | false => simp [h, frameFirst, ih, drop t h]
     | true => simp [h, frameFirst, ih]
 
-private theorem FrontierCoverage.empty {s : String} (code : Array Control) (p : Pos s) :
+private theorem FrontierCoverage.empty {s : String} (code : Array NFA.Node) (p : Pos s) :
     FrontierCoverage code p [] (fun _ => False) [] := by constructor <;> simp
 
 end Regex.Data.Expr.Ordered
