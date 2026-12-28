@@ -30,6 +30,10 @@ with a `mustConsume` body starts at the same choice used on later iterations.
 Other optional loops have a separate initial choice. In all three cases,
 repetition reuses the same body occurrence.
 
+This evaluator is an executable reference semantics, not a production
+matcher. It builds the entire backtracking tree, which can grow exponentially,
+and checking and removing a key takes time linear in the current key list.
+
 `Expr.Ordered.tree_compile_eq` proves that replaying the capture writes on each
 Expr leaf gives exactly the compiled NFA's anchored tree, including failing
 branches. The proof relates continuation steps directly to NFA instructions

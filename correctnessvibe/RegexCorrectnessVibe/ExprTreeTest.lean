@@ -15,6 +15,14 @@ example : (Expr.Ordered.layout 1 0 [] (.loop false true .epsilon)).toList =
 #guard_msgs (whitespace := lax) in
 #print axioms Regex.Data.Expr.Ordered.tree_compile_eq
 
+/-- info: 'Regex.Data.Expr.Ordered.firstAtOrAfter_compile_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Regex.Data.Expr.Ordered.firstAtOrAfter_compile_eq
+
+/-- info: 'Regex.Data.Expr.Ordered.materialized_captures_of_mem_leaves' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Regex.Data.Expr.Ordered.materialized_captures_of_mem_leaves
+
 /-- info: 'Regex.Data.Expr.Ordered.exists_leaf_iff_captures' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms Regex.Data.Expr.Ordered.exists_leaf_iff_captures
@@ -45,6 +53,30 @@ private abbrev Observation := Nat × List (Option Nat)
 
 private def observe {s : String} (n : Nat) (r : s.Pos × Slots s) : Observation :=
   (r.1.offset.byteIdx, (List.range n).map fun i => (r.2 i).map (·.offset.byteIdx))
+
+private inductive ObservedTree where
+  | fail
+  | done (result : Observation)
+  | fork (left right : ObservedTree)
+  deriving BEq, Repr
+
+private def observeTree {α : Type} (leaf : α → Observation) : Tree α → ObservedTree
+  | .fail => .fail
+  | .done r => .done (leaf r)
+  | .fork l r => .fork (observeTree leaf l) (observeTree leaf r)
+
+#eval show IO Unit from do
+  -- On empty input, the body enters once. Trying it again revisits the open
+  -- action, so the repeat fork must retain its failing left child.
+  let e := Expr.loop false true (.group 1 .epsilon)
+  let p := "".startPos
+  let expected := ObservedTree.fork
+    (.fork .fail (.done (0, [none, none, some 0, some 0])))
+    (.done (0, [none, none, none, none]))
+  let expr := observeTree (fun (q, writes) => observe 4 (q, historySlots writes)) (Expr.Ordered.tree e p)
+  let nfa := observeTree (observe 4) (tree e p)
+  unless expr == expected && nfa == expected do
+    throw (IO.userError s!"nullable star tree shape: expected {repr expected}; Expr {repr expr}; NFA {repr nfa}")
 
 private def starts (s : String) (p : s.Pos) : List s.Pos :=
   p :: if h : p = s.endPos then [] else starts s (p.next h)
