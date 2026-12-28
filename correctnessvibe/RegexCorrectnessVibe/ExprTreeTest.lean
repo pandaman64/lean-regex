@@ -1,7 +1,7 @@
 import Regex
 import Regex.Syntax.Parser
 import RegexCorrectnessVibe.Backtracking.Search
-import RegexCorrectnessVibe.ExprTree.Correctness
+import RegexCorrectnessVibe.ExprTree.Search
 
 open Regex.Data
 open Regex.NFA.Semantics.Backtracking
@@ -98,3 +98,27 @@ private def expressions : Nat → List Expr
         compareAt e p
         count := count + 1
   IO.println s!"{count} Expr/NFA anchored comparisons agree (first result and ordered leaves, all slots)"
+
+#eval show IO Unit from do
+  -- The first failure is at byte zero; advancing must skip the whole character.
+  let s := "éb"
+  unless (Expr.Ordered.firstAtOrAfter (.char 'b') s.startPos).map
+      (fun (p, q, _) => (p.offset.byteIdx, q.offset.byteIdx)) == some (2, 3) do
+    throw (IO.userError "unanchored search did not advance across a UTF-8 character")
+  for (pattern, hay, expected) in [
+      ("(ab*c)|(b)", "abbc", some (0, 4)), ("(ab*c)|(b)", "abbx", some (1, 2)),
+      ("$", "猫", some (3, 3)), ("(b)", "éb", some (2, 3)), ("b", "é", none)] do
+    let .ok e := Regex.Syntax.Parser.parse pattern
+      | throw (IO.userError s!"failed to parse {pattern}")
+    let nfa := Regex.NFA.compile e
+    let n := nfa.maxTag + 1
+    let atStart := Expr.Ordered.firstAtOrAfter e hay.startPos
+    unless atStart.map (fun (a, b, _) => (a.offset.byteIdx, b.offset.byteIdx)) == expected do
+      throw (IO.userError s!"wrong unanchored result for {pattern} on {repr hay}")
+    for p in starts hay hay.startPos do
+      let actual := (Expr.Ordered.firstAtOrAfter e p).map fun (a, b, w) =>
+        (a.offset.byteIdx, observe n (b, historySlots w))
+      let reference := (firstAtOrAfter nfa.nodes nfa.start p).map fun (a, b, slots) =>
+        (a.offset.byteIdx, observe n (b, slots))
+      unless actual == reference do
+        throw (IO.userError s!"unanchored Expr/NFA mismatch for {pattern} on {repr hay} at {p.offset.byteIdx}")

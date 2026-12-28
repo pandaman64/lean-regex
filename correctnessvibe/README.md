@@ -36,6 +36,10 @@ branches. The proof relates continuation steps directly to NFA instructions
 and does not use `NFA.Path`. The first result and the ordered leaves are
 corollaries; `ExprTreeTest.lean` also compares both by execution.
 
+`Expr.Ordered.firstAtOrAfter_compile_eq` extends this result to unanchored
+search. Both sides try valid starts in input order, including EOF, and agree
+on the earliest start, endpoint, and every capture slot.
+
 ## Build and test
 
 ```sh
