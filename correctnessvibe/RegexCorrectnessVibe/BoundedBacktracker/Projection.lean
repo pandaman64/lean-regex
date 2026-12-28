@@ -62,7 +62,7 @@ theorem project_pushNext {s : String} {nfa : NFA} (wf : nfa.WellFormed) {startPo
       · simp [hcur]
 
 /-- The production worklist traversal, returning the whole accepting entry. -/
-def captureNextAuxEndpoint {s : String} (σ : Strategy s) (nfa : NFA) (wf : nfa.WellFormed)
+def captureNextAuxWithEnd {s : String} (σ : Strategy s) (nfa : NFA) (wf : nfa.WellFormed)
     (startPos : Pos s) (visited : BitMatrix nfa.size (startPos.remainingBytes + 1))
     (stack : List (StackEntry σ nfa startPos)) :
     Option (StackEntry σ nfa startPos) × BitMatrix nfa.size (startPos.remainingBytes + 1) :=
@@ -70,7 +70,7 @@ def captureNextAuxEndpoint {s : String} (σ : Strategy s) (nfa : NFA) (wf : nfa.
   | [] => (none, visited)
   | ⟨update, state, pos⟩ :: tail =>
     if h : visited.get state pos.index then
-      captureNextAuxEndpoint σ nfa wf startPos visited tail
+      captureNextAuxWithEnd σ nfa wf startPos visited tail
     else
       let visited' := visited.set state pos.index
       have : nfa.size * (startPos.remainingBytes + 1) + 1 - visited'.popcount <
@@ -79,56 +79,56 @@ def captureNextAuxEndpoint {s : String} (σ : Strategy s) (nfa : NFA) (wf : nfa.
       if nfa[state].isDone then
         (some ⟨update, state, pos⟩, visited')
       else
-        captureNextAuxEndpoint σ nfa wf startPos visited'
+        captureNextAuxWithEnd σ nfa wf startPos visited'
           (captureNextAux.pushNext σ nfa wf startPos tail update state pos)
 termination_by (nfa.size * (startPos.remainingBytes + 1) + 1 - visited.popcount, stack)
 
 /-- Dropping the endpoint preserves the result and the exact visited matrix. -/
-theorem captureNextAuxEndpoint_erase {s : String} (σ : Strategy s) (nfa : NFA)
+theorem captureNextAuxWithEnd_erase {s : String} (σ : Strategy s) (nfa : NFA)
     (wf : nfa.WellFormed) (startPos : Pos s) (visited : BitMatrix nfa.size (startPos.remainingBytes + 1))
     (stack : List (StackEntry σ nfa startPos)) :
-    let result := captureNextAuxEndpoint σ nfa wf startPos visited stack
+    let result := captureNextAuxWithEnd σ nfa wf startPos visited stack
     (result.1.map StackEntry.update, result.2) = captureNextAux σ nfa wf startPos visited stack := by
   induction visited, stack using Regex.Backtracker.captureNextAux.induct' σ nfa wf startPos with
-  | base visited => simp [captureNextAuxEndpoint, captureNextAux_base]
+  | base visited => simp [captureNextAuxWithEnd, captureNextAux_base]
   | visited visited update state pos tail hm ih =>
     dsimp only
-    rw [captureNextAux_visited hm, captureNextAuxEndpoint]
+    rw [captureNextAux_visited hm, captureNextAuxWithEnd]
     simpa only [hm, dite_true] using ih
   | done visited update state pos tail hm hd =>
     dsimp only
-    rw [captureNextAux_done hm hd, captureNextAuxEndpoint]
+    rw [captureNextAux_done hm hd, captureNextAuxWithEnd]
     simp [hm, hd]
   | next visited update state pos tail hm hd ih =>
     dsimp only
-    rw [captureNextAux_next hm hd, captureNextAuxEndpoint]
+    rw [captureNextAux_next hm hd, captureNextAuxWithEnd]
     change nfa[state.val] ≠ .done at hd
     simpa [hm, hd] using ih
 
 /-- The unanchored production driver, returning the endpoint of its first successful attempt. -/
-public def captureNextEndpoint {s : String} (σ : Strategy s) (nfa : NFA) (wf : nfa.WellFormed)
+public def captureNextWithEnd {s : String} (σ : Strategy s) (nfa : NFA) (wf : nfa.WellFormed)
     (startPos : Pos s) : Option (Pos s × σ.Update) :=
   go (BVPos.start startPos) (BitMatrix.zero _ _)
 where
   go (pos : BVPos startPos) (visited : BitMatrix nfa.size (startPos.remainingBytes + 1)) :
       Option (Pos s × σ.Update) :=
-    match captureNextAuxEndpoint σ nfa wf startPos visited [⟨σ.empty, ⟨nfa.start, wf.start_lt⟩, pos⟩] with
+    match captureNextAuxWithEnd σ nfa wf startPos visited [⟨σ.empty, ⟨nfa.start, wf.start_lt⟩, pos⟩] with
     | (some entry, _) => some (entry.pos.current, entry.update)
     | (none, visited') =>
       if h : pos ≠ s.endBVPos startPos then go (pos.next h) visited' else none
   termination_by pos
 
-theorem captureNextEndpoint_go_erase {s : String} (σ : Strategy s) (nfa : NFA)
+theorem captureNextWithEnd_go_erase {s : String} (σ : Strategy s) (nfa : NFA)
     (wf : nfa.WellFormed) (startPos : Pos s) (pos : BVPos startPos)
     (visited : BitMatrix nfa.size (startPos.remainingBytes + 1)) :
-    (captureNextEndpoint.go σ nfa wf startPos pos visited).map Prod.snd =
+    (captureNextWithEnd.go σ nfa wf startPos pos visited).map Prod.snd =
       Regex.Backtracker.captureNext.go σ nfa wf startPos pos visited := by
-  rw [captureNextEndpoint.go, Regex.Backtracker.captureNext.go]
-  have he := captureNextAuxEndpoint_erase σ nfa wf startPos visited
+  rw [captureNextWithEnd.go, Regex.Backtracker.captureNext.go]
+  have he := captureNextAuxWithEnd_erase σ nfa wf startPos visited
     [⟨σ.empty, ⟨nfa.start, wf.start_lt⟩, pos⟩]
   dsimp only at he
   rw [← he]
-  cases captureNextAuxEndpoint σ nfa wf startPos visited
+  cases captureNextAuxWithEnd σ nfa wf startPos visited
     [⟨σ.empty, ⟨nfa.start, wf.start_lt⟩, pos⟩] with
   | mk result visited' =>
     cases result with
@@ -136,16 +136,16 @@ theorem captureNextEndpoint_go_erase {s : String} (σ : Strategy s) (nfa : NFA)
     | none =>
       by_cases hp : pos ≠ s.endBVPos startPos
       · simpa only [Prod.fst, Prod.snd, Option.map_none, dite_eq_left hp] using
-          captureNextEndpoint_go_erase σ nfa wf startPos (pos.next hp) visited'
+          captureNextWithEnd_go_erase σ nfa wf startPos (pos.next hp) visited'
       · simp [hp]
 termination_by pos
 
 /-- The endpoint driver erases to production for any capture strategy. -/
-public theorem captureNextEndpoint_erase {s : String} (σ : Strategy s) (nfa : NFA)
+public theorem captureNextWithEnd_erase {s : String} (σ : Strategy s) (nfa : NFA)
     (wf : nfa.WellFormed) (startPos : Pos s) :
-    (captureNextEndpoint σ nfa wf startPos).map Prod.snd =
+    (captureNextWithEnd σ nfa wf startPos).map Prod.snd =
       Regex.Backtracker.captureNext σ nfa wf startPos :=
-  captureNextEndpoint_go_erase σ nfa wf startPos (BVPos.start startPos) (BitMatrix.zero _ _)
+  captureNextWithEnd_go_erase σ nfa wf startPos (BVPos.start startPos) (BitMatrix.zero _ _)
 
 /-- A production bit denotes a visited key only at a valid position at or after the start. -/
 def projectSeen {s : String} {nfa : NFA} {startPos : Pos s}
@@ -188,25 +188,25 @@ private theorem project_accept {s : String} {nfa : NFA} (state : Fin nfa.size) (
   simp only [Reference.accept, lookup_state (nfa := nfa) state, Option.any_some]
 
 /-- The bounded production traversal is a priority batch of reference configurations. -/
-theorem captureNextAuxEndpoint_run {s : String} (nfa : NFA) (wf : nfa.WellFormed)
+theorem captureNextAuxWithEnd_run {s : String} (nfa : NFA) (wf : nfa.WellFormed)
     (startPos : Pos s) (visited : BitMatrix nfa.size (startPos.remainingBytes + 1))
     (stack : List (StackEntry (HistoryStrategy s) nfa startPos)) :
-    let result := captureNextAuxEndpoint (HistoryStrategy s) nfa wf startPos visited stack
+    let result := captureNextAuxWithEnd (HistoryStrategy s) nfa wf startPos visited stack
     Priority.Batch Prod.fst (Reference.accept nfa.nodes) (Reference.children nfa.nodes)
       (projectSeen (nfa := nfa) visited) (stack.map projectEntry) (result.1.map projectEntry)
       (projectSeen (nfa := nfa) result.2) := by
   induction visited, stack using Regex.Backtracker.captureNextAux.induct' (HistoryStrategy s) nfa wf startPos with
   | base visited =>
-    simp only [captureNextAuxEndpoint, List.map_nil, Option.map_none]
+    simp only [captureNextAuxWithEnd, List.map_nil, Option.map_none]
     exact .empty
   | visited visited update state pos tail hm ih =>
     dsimp only
-    rw [captureNextAuxEndpoint]
+    rw [captureNextAuxWithEnd]
     simp only [hm, dite_true, List.map_cons]
     exact .skip ((projectSeen_here (nfa := nfa) visited state pos).mpr hm) ih
   | done visited update state pos tail hm hd =>
     dsimp only
-    rw [captureNextAuxEndpoint]
+    rw [captureNextAuxWithEnd]
     have hd' : nfa[state].isDone = true := by simpa using hd
     simp only [hm, Bool.false_eq_true, dite_false, List.map_cons, hd', ite_true,
       Option.map_some, projectSeen_set]
@@ -215,7 +215,7 @@ theorem captureNextAuxEndpoint_run {s : String} (nfa : NFA) (wf : nfa.WellFormed
   | next visited update state pos tail hm hd ih =>
     dsimp only at ih ⊢
     rw [project_pushNext wf, projectSeen_set] at ih
-    rw [captureNextAuxEndpoint]
+    rw [captureNextAuxWithEnd]
     have hd' : nfa[state].isDone = false := by simpa using hd
     simp only [hm, List.map_cons, hd', Bool.false_eq_true, ite_false]
     exact .step (fun h => hm ((projectSeen_here (nfa := nfa) visited state pos).mp h))

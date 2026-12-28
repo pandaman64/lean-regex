@@ -58,8 +58,8 @@ theorem captureNextBuf_eq_firstAtOrAfter {s : String} (nfa : NFA) (wf : nfa.Well
     captureNextBuf nfa wf n p =
       (firstAtOrAfter nfa.nodes nfa.start p).map (fun (_, _, slots) => slotsBuffer n slots) := by
   have eq := congrArg (Option.map (fun r : Pos s × Slots s => slotsBuffer n r.2))
-    (captureNextEndpoint_eq_firstAtOrAfter nfa wf p)
-  rw [captureNextBuf, ← captureNext.refines nfa wf n p, ← captureNextEndpoint_erase]
+    (captureNextWithEnd_eq_firstAtOrAfter nfa wf p)
+  rw [captureNextBuf, ← captureNext.refines nfa wf n p, ← captureNextWithEnd_erase]
   simpa only [materializeResult, Option.map_map, Function.comp_def, slotsBuffer_historySlots] using eq
 
 end Regex.Backtracker

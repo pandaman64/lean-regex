@@ -212,9 +212,9 @@ private def anchoredEndpoint (e : Regex.Data.Expr) {s : String} (p : s.Pos) : Op
 #guard_msgs (whitespace := lax) in
 #print axioms Regex.Backtracker.captureNextBuf_eq_firstAtOrAfter
 
-/-- info: 'Regex.Backtracker.captureNextEndpoint_eq_firstAtOrAfter' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Regex.Backtracker.captureNextWithEnd_eq_firstAtOrAfter' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms Regex.Backtracker.captureNextEndpoint_eq_firstAtOrAfter
+#print axioms Regex.Backtracker.captureNextWithEnd_eq_firstAtOrAfter
 
 /-- info: 'Regex.IsSearchRegex.get_zero_of_firstAtOrAfter' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in

@@ -29,12 +29,12 @@ private theorem anchored {s : String} (nfa : NFA) (wf : nfa.WellFormed) {start :
     (p : BVPos start) (visited : BitMatrix nfa.size (start.remainingBytes + 1))
     (covered : Priority.Covered Prod.fst (Reference.accept nfa.nodes) (Reference.children nfa.nodes) []
       (projectSeen (nfa := nfa) visited)) :
-    let res := captureNextAuxEndpoint (HistoryStrategy s) nfa wf start visited
+    let res := captureNextAuxWithEnd (HistoryStrategy s) nfa wf start visited
       [⟨(HistoryStrategy s).empty, ⟨nfa.start, wf.start_lt⟩, p⟩]
     res.1.map observe = firstAt nfa.nodes nfa.start p.current ∧
       (res.1 = none → Priority.Covered Prod.fst (Reference.accept nfa.nodes)
         (Reference.children nfa.nodes) [] (projectSeen (nfa := nfa) res.2)) := by
-  have run := captureNextAuxEndpoint_run nfa wf start visited
+  have run := captureNextAuxWithEnd_run nfa wf start visited
     [⟨(HistoryStrategy s).empty, ⟨nfa.start, wf.start_lt⟩, p⟩]
   dsimp only
   constructor
@@ -47,7 +47,7 @@ private theorem anchored {s : String} (nfa : NFA) (wf : nfa.WellFormed) {start :
 /-- Observe just one start of the production traversal, without advancing on failure. -/
 public def captureAnchoredSlots {s : String} (nfa : NFA) (wf : nfa.WellFormed) (p : Pos s) :
     Option (Pos s × Slots s) :=
-  (captureNextAuxEndpoint (HistoryStrategy s) nfa wf p (BitMatrix.zero _ _)
+  (captureNextAuxWithEnd (HistoryStrategy s) nfa wf p (BitMatrix.zero _ _)
     [⟨(HistoryStrategy s).empty, ⟨nfa.start, wf.start_lt⟩, BVPos.start p⟩]).1.map observe
 
 /-- The bounded traversal agrees with ordered DFS at an exact start. -/
@@ -59,13 +59,13 @@ private theorem go_eq_firstAtOrAfter {s : String} (nfa : NFA) (wf : nfa.WellForm
     (p : BVPos start) (visited : BitMatrix nfa.size (start.remainingBytes + 1))
     (covered : Priority.Covered Prod.fst (Reference.accept nfa.nodes) (Reference.children nfa.nodes) []
       (projectSeen (nfa := nfa) visited)) :
-    (captureNextEndpoint.go (HistoryStrategy s) nfa wf start p visited).map
+    (captureNextWithEnd.go (HistoryStrategy s) nfa wf start p visited).map
         (fun (q, hist) => (q, historySlots hist)) =
       (firstAtOrAfter nfa.nodes nfa.start p.current).map Prod.snd := by
   have agree := anchored nfa wf p visited covered
   dsimp only at agree
-  rw [captureNextEndpoint.go, firstAtOrAfter_eq]
-  generalize h : captureNextAuxEndpoint (HistoryStrategy s) nfa wf start visited
+  rw [captureNextWithEnd.go, firstAtOrAfter_eq]
+  generalize h : captureNextAuxWithEnd (HistoryStrategy s) nfa wf start visited
     [⟨(HistoryStrategy s).empty, ⟨nfa.start, wf.start_lt⟩, p⟩] = res at agree ⊢
   obtain ⟨result, visited'⟩ := res
   rw [← agree.1]
@@ -84,9 +84,9 @@ private theorem go_eq_firstAtOrAfter {s : String} (nfa : NFA) (wf : nfa.WellForm
 termination_by p
 
 /-- Production bounded DFS chooses the same endpoint and capture slots as ordered backtracking. -/
-public theorem captureNextEndpoint_eq_firstAtOrAfter {s : String} (nfa : NFA) (wf : nfa.WellFormed)
+public theorem captureNextWithEnd_eq_firstAtOrAfter {s : String} (nfa : NFA) (wf : nfa.WellFormed)
     (p : Pos s) :
-    (captureNextEndpoint (HistoryStrategy s) nfa wf p).map (fun (q, h) => (q, historySlots h)) =
+    (captureNextWithEnd (HistoryStrategy s) nfa wf p).map (fun (q, h) => (q, historySlots h)) =
       (firstAtOrAfter nfa.nodes nfa.start p).map Prod.snd :=
   go_eq_firstAtOrAfter nfa wf (BVPos.start p) (BitMatrix.zero _ _) initial_covered
 
