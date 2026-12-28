@@ -20,12 +20,12 @@ witness need not relate the path's slots to the capture groups. -/
 theorem firstAtOrAfter_eq_of_findStart {s : String} {re : Regex} (isr : re.IsSearchRegex)
     {code : Array NFA.Node} {entry : Nat} (p : Pos s)
     (captures : ∀ (r e : Pos s) (slots : Slots s),
-      anchoredFirst code entry r = some (e, slots) → ∃ groups, isr.expr.Captures r e groups) :
+      firstAt code entry r = some (e, slots) → ∃ groups, isr.expr.Captures r e groups) :
     firstAtOrAfter code entry p =
       firstAtOrAfter code entry (re.optimizationInfo.findStart p) := by
   apply firstAtOrAfter_eq_of_skip Regex.OptimizationInfo.findStart_le_pos
   intro r hpr hrq
-  cases hit : anchoredFirst code entry r with
+  cases hit : firstAt code entry r with
   | none => rfl
   | some result =>
     rcases result with ⟨e, slots⟩

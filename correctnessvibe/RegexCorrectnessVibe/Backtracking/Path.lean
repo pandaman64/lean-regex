@@ -103,9 +103,9 @@ theorem explore_first_path {s : String} {nfa : NFA} {fuel pc : Nat} {p q : Pos s
 /-- Every accepted compiled DFS result has a capture derivation. The
 unbounded slot function is exactly the replay of its NFA update trace,
 including for expressions that reuse a tag inside itself. -/
-theorem anchoredFirst_compile_captures_history {s : String} {e : Expr} {p q : Pos s}
+theorem firstAt_compile_captures_history {s : String} {e : Expr} {p q : Pos s}
     {slots : Slots s}
-    (hit : anchoredFirst (NFA.compile e).nodes (NFA.compile e).start p = some (q, slots)) :
+    (hit : firstAt (NFA.compile e).nodes (NFA.compile e).start p = some (q, slots)) :
     ∃ groups updates, e.Captures p q groups ∧ NFA.EquivUpdate groups updates ∧
       slots = historySlots updates := by
   have hit' : (explore (NFA.compile e).nodes (budget (NFA.compile e).nodes.size p [])
@@ -138,13 +138,13 @@ private theorem equivPos_injective {s : String} {a b : Option (Pos s)} {c : PosP
 
 /-- On a disjoint compiled expression, both slots of every tag are the
 endpoints of the same materialized capture (or are both unset). -/
-theorem anchoredFirst_compile_captures {s : String} {e : Expr} {p q : Pos s} {slots : Slots s}
+theorem firstAt_compile_captures {s : String} {e : Expr} {p q : Pos s} {slots : Slots s}
     (disj : e.Disjoint)
-    (hit : anchoredFirst (NFA.compile e).nodes (NFA.compile e).start p = some (q, slots)) :
+    (hit : firstAt (NFA.compile e).nodes (NFA.compile e).start p = some (q, slots)) :
     ∃ groups, e.Captures p q groups ∧ ∀ tag,
       slots (2 * tag) = (materializeRegexGroups groups tag).map Prod.fst ∧
       slots (2 * tag + 1) = (materializeRegexGroups groups tag).map Prod.snd := by
-  obtain ⟨groups, updates, caps, trace, rfl⟩ := anchoredFirst_compile_captures_history hit
+  obtain ⟨groups, updates, caps, trace, rfl⟩ := firstAt_compile_captures_history hit
   refine ⟨groups, caps, fun tag => ?_⟩
   have h₀ : 2 * tag < 2 * tag + 2 := by omega
   have h₁ : 2 * tag + 1 < 2 * tag + 2 := by omega
@@ -154,12 +154,12 @@ theorem anchoredFirst_compile_captures {s : String} {e : Expr} {p q : Pos s} {sl
 
 /-- For the wrapper used by search regexes, group zero records exactly the
 start tried by DFS and the endpoint of its winning path. -/
-theorem anchoredFirst_compile_group_zero {s : String} {e : Expr} {p q : Pos s} {slots : Slots s}
+theorem firstAt_compile_group_zero {s : String} {e : Expr} {p q : Pos s} {slots : Slots s}
     (disj : (Expr.group 0 e).Disjoint)
-    (hit : anchoredFirst (NFA.compile (.group 0 e)).nodes
+    (hit : firstAt (NFA.compile (.group 0 e)).nodes
       (NFA.compile (.group 0 e)).start p = some (q, slots)) :
     slots 0 = some p ∧ slots 1 = some q := by
-  obtain ⟨groups, caps, project⟩ := anchoredFirst_compile_captures disj hit
+  obtain ⟨groups, caps, project⟩ := firstAt_compile_captures disj hit
   cases caps
   simpa using project 0
 

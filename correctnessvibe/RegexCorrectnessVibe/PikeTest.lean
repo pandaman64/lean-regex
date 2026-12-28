@@ -25,7 +25,7 @@ private def expectAnchored (pattern hay : String) (expected : Observation) : IO 
     | throw (IO.userError s!"failed to parse regression pattern {pattern}")
   let nfa := Regex.NFA.compile e
   let tags := List.range ((nfa.maxTag + 1) / 2)
-  let spec := observeSlots (anchoredFirst nfa.nodes nfa.start hay.startPos) tags
+  let spec := observeSlots (firstAt nfa.nodes nfa.start hay.startPos) tags
   let vm := observeSlots (anchoredVM e hay.startPos) tags
   unless spec == expected && vm == expected && observeLean e hay.startPos tags == expected do
     throw (IO.userError s!"{pattern} on {repr hay}: expected {repr expected}; spec {repr spec}; VM {repr vm}")
@@ -147,7 +147,7 @@ private def starts (s : String) : List s.Pos := go s.startPos where
           let nfa := Regex.NFA.compile e
           for hay in haystacks do
             for p in starts hay do
-              let spec := anchoredFirst nfa.nodes nfa.start p
+              let spec := firstAt nfa.nodes nfa.start p
               let vm := anchoredVM e p
               let project := fun (result : Option (hay.Pos × Slots hay)) =>
                 result.map fun (q, slots) => (q.offset.byteIdx, (List.range (nfa.maxTag + 1)).map fun i =>
@@ -175,6 +175,10 @@ private def anchoredEndpoint (e : Regex.Data.Expr) {s : String} (p : s.Pos) : Op
     "éx".startPos == some 0
 -- Replace the earlier empty match if the higher-priority path succeeds.
 #guard anchoredEndpoint (.loop false true (.char 'é')) "éx".startPos == some 2
+
+#guard (firstAt #[.char 'b' 1, .done] 0 "ab".startPos).isNone
+#guard (firstAtOrAfter #[.char 'b' 1, .done] 0 "ab".startPos).map
+  (fun r => r.1.offset.byteIdx) == some 1
 
 /-- info: 'Regex.VM.captureNextWithEnd_erase' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in

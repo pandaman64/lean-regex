@@ -92,10 +92,10 @@ private def future {s : String} (nfa : NFA) (p : Pos s) :=
   if h : p = s.endPos then none else resultAt nfa (p.next h)
 
 private theorem resultAt_eq {s : String} (nfa : NFA) (p : Pos s) :
-    resultAt nfa p = (anchoredFirst nfa.nodes nfa.start p <|> future nfa p) := by
+    resultAt nfa p = (firstAt nfa.nodes nfa.start p <|> future nfa p) := by
   unfold resultAt
   rw [firstAtOrAfter_eq]
-  cases h : anchoredFirst nfa.nodes nfa.start p with
+  cases h : firstAt nfa.nodes nfa.start p with
   | some a => rfl
   | none =>
     by_cases e : p = s.endPos <;> simp [future, resultAt, e]
@@ -163,7 +163,7 @@ private theorem unanchoredGo {s : String} (nfa : NFA) (wf : nfa.WellFormed) (p :
         change projectMatch (Regex.VM.captureNextWithEnd.go (HistoryStrategy s) nfa wf q
           (out.1.map (q, ·)) out.2 ⟨current.states.clear, current.updates⟩) = _
         rw [unanchoredGo nfa wf q (out.1.map (q, ·)) out.2 _ cleared (by rw [saved]; cases projectMatch _ <;> rfl)]
-        rw [← saved, frontierFirst_or_accept, extend, ← anchoredFirst, option_assoc, ← resultAt_eq,
+        rw [← saved, frontierFirst_or_accept, extend, ← firstAt, option_assoc, ← resultAt_eq,
           ← preserve, absent.2, futureEq]
         cases frontierFirst q stepped.2 <;> rfl
 termination_by p
@@ -188,7 +188,7 @@ theorem captureNextWithEnd_eq_firstAtOrAfter {s : String} (nfa : NFA) (wf : nfa.
   change projectMatch (Regex.VM.captureNextWithEnd.go (HistoryStrategy s) nfa wf p
     (out.1.map (p, ·)) out.2 init) = resultAt nfa p
   rw [unanchoredGo nfa wf p _ _ _ empty (by rw [saved]; cases projectMatch _ <;> rfl),
-    ← saved, frontierFirst_or_accept, first, frontierEmpty _ _ empty, ← anchoredFirst, resultAt_eq]
+    ← saved, frontierFirst_or_accept, first, frontierEmpty _ _ empty, ← firstAt, resultAt_eq]
   rfl
 
 /-- The unmodified production search returns the winning ordered capture

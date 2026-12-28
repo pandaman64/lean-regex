@@ -28,7 +28,7 @@ theorem captureNextBuf_eq_firstAtOrAfter {re : Regex} (isr : re.IsSearchRegex)
     (entry := re.nfa.start) p (by
       intro a b slots hit
       rw [isr.nfa_eq] at hit
-      obtain ⟨groups, _, captures, _, _⟩ := anchoredFirst_compile_captures_history hit
+      obtain ⟨groups, _, captures, _, _⟩ := firstAt_compile_captures_history hit
       exact ⟨groups, captures⟩)
   simp only [Regex.captureNextBuf, pike, Bool.false_eq_true, ↓reduceIte]
   rw [VM.captureNextBuf_eq_firstAtOrAfter, ← skip]
@@ -40,8 +40,8 @@ theorem get_zero_of_firstAtOrAfter {re : Regex} (isr : re.IsSearchRegex)
     ∃ le : a ≤ b, (⟨(slotsBuffer n slots).toArray⟩ : CapturedGroups s).get 0 = some ⟨s, a, b, le⟩ := by
   have anchored := (firstAtOrAfter_some_iff.mp hit).2.1
   rw [isr.nfa_eq] at anchored
-  obtain ⟨groups, _, captures, _, _⟩ := anchoredFirst_compile_captures_history anchored
-  obtain ⟨h0, h1⟩ := anchoredFirst_compile_group_zero isr.disj anchored
+  obtain ⟨groups, _, captures, _, _⟩ := firstAt_compile_captures_history anchored
+  obtain ⟨h0, h1⟩ := firstAt_compile_group_zero isr.disj anchored
   use captures.le
   have h0n : 0 < n := by omega
   simp [CapturedGroups.get, getElem?_pos, h0n, hn, slotsBuffer, h0, h1,

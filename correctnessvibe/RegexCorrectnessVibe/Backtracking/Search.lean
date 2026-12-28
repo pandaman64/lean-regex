@@ -12,19 +12,19 @@ public section
 
 namespace Regex.NFA.Semantics.Backtracking
 
-/-- The first ordered DFS result from one start, with no captures initially set. -/
-def anchoredFirst {s : String} (code : Array NFA.Node) (entry : Nat) (p : Pos s) :
+/-- The first ordered DFS result starting exactly at `p`, with no captures initially set. -/
+def firstAt {s : String} (code : Array NFA.Node) (entry : Nat) (p : Pos s) :
     Option (Pos s × Slots s) :=
   (explore code (budget code.size p []) entry p [] (fun _ => none)).first
 
-theorem tree_first_eq_anchoredFirst {s : String} (e : Expr) (p : Pos s) :
-    (tree e p).first = anchoredFirst (NFA.compile e).nodes (NFA.compile e).start p := rfl
+theorem tree_first_eq_firstAt {s : String} (e : Expr) (p : Pos s) :
+    (tree e p).first = firstAt (NFA.compile e).nodes (NFA.compile e).start p := rfl
 
 /-- Try each valid start in input order, including EOF. At the first successful
 start, keep the endpoint and captures of its preferred anchored path. -/
 def firstAtOrAfter {s : String} (code : Array NFA.Node) (entry : Nat) (p : Pos s) :
     Option (Pos s × (Pos s × Slots s)) :=
-  match anchoredFirst code entry p with
+  match firstAt code entry p with
   | some result => some (p, result)
   | none => if h : p = s.endPos then none else firstAtOrAfter code entry (p.next h)
 termination_by p
@@ -32,7 +32,7 @@ termination_by p
 /-- One step of the unanchored search. -/
 theorem firstAtOrAfter_eq {s : String} (code : Array NFA.Node) (entry : Nat) (p : Pos s) :
     firstAtOrAfter code entry p =
-      match anchoredFirst code entry p with
+      match firstAt code entry p with
       | some result => some (p, result)
       | none => if h : p = s.endPos then none else firstAtOrAfter code entry (p.next h) := by
   rw [firstAtOrAfter]
@@ -42,10 +42,10 @@ endpoint and slots are exactly those of the anchored DFS result at that start. -
 theorem firstAtOrAfter_some_iff {s : String} {code : Array NFA.Node} {entry : Nat}
     {p a : Pos s} {result : Pos s × Slots s} :
     firstAtOrAfter code entry p = some (a, result) ↔
-      p ≤ a ∧ anchoredFirst code entry a = some result ∧
-        (∀ r, p ≤ r → r < a → anchoredFirst code entry r = none) := by
+      p ≤ a ∧ firstAt code entry a = some result ∧
+        (∀ r, p ≤ r → r < a → firstAt code entry r = none) := by
   rw [firstAtOrAfter_eq]
-  cases hp : anchoredFirst code entry p with
+  cases hp : firstAt code entry p with
   | some preferred =>
     constructor
     · intro he
@@ -86,10 +86,10 @@ termination_by p
 /-- Failure means no start at or after `p` has an anchored DFS result. -/
 theorem firstAtOrAfter_none_iff {s : String} {code : Array NFA.Node} {entry : Nat}
     {p : Pos s} :
-    firstAtOrAfter code entry p = none ↔ ∀ r, p ≤ r → anchoredFirst code entry r = none := by
+    firstAtOrAfter code entry p = none ↔ ∀ r, p ≤ r → firstAt code entry r = none := by
   constructor
   · rw [firstAtOrAfter_eq]
-    cases hp : anchoredFirst code entry p with
+    cases hp : firstAt code entry p with
     | some preferred => simp
     | none =>
       by_cases h : p = s.endPos
@@ -116,7 +116,7 @@ termination_by p
 ordered result if no anchored search succeeds in that interval. -/
 theorem firstAtOrAfter_eq_of_skip {s : String} {code : Array NFA.Node} {entry : Nat}
     {p q : Pos s} (hpq : p ≤ q)
-    (skip : ∀ r, p ≤ r → r < q → anchoredFirst code entry r = none) :
+    (skip : ∀ r, p ≤ r → r < q → firstAt code entry r = none) :
     firstAtOrAfter code entry p = firstAtOrAfter code entry q := by
   rcases Pos.lt_or_eq_of_le hpq with hpq' | rfl
   · have ne : p ≠ s.endPos := Pos.ne_endPos_of_lt hpq'
