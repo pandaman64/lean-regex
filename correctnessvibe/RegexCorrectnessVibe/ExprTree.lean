@@ -82,8 +82,43 @@ private theorem length_erase_lt {a : Key} {xs : List Key} (h : a ∈ xs) :
   | nil => simp at h
   | cons => simp
 
-private def order {α : Type} (greedy : Bool) (again exit : Tree α) : Tree α :=
-  if greedy then .fork again exit else .fork exit again
+/-- The observable action of one continuation head. Successors are still
+syntax continuations, not instruction addresses. -/
+private inductive Step where
+  | reject | accept
+  | epsilon (next : Continuation)
+  | anchor (a : Anchor) (next : Continuation)
+  | char (c : Char) (next : Continuation)
+  | classes (cs : Classes) (next : Continuation)
+  | save (slot : Nat) (next : Continuation)
+  | choice (first second : Continuation)
+
+private def orderedChoice (greedy : Bool) (again exit : Continuation) : Step :=
+  if greedy then .choice again exit else .choice exit again
+
+private def expand (key : Key) (action : Action) (rest : Continuation) : Step :=
+  let addr := key.address
+  match action with
+  | .reject => .reject
+  | .accept => .accept
+  | .epsilon => .epsilon rest
+  | .anchor a => .anchor a rest
+  | .char c => .char c rest
+  | .classes cs => .classes cs rest
+  | .openGroup tag body =>
+    let close := (⟨addr, .close⟩, .closeGroup tag) :: rest
+    .save (2 * tag) (enter (false :: addr) body close)
+  | .closeGroup tag => .save (2 * tag + 1) rest
+  | .alternate l r => .choice (enter (false :: addr) l rest) (enter (true :: addr) r rest)
+  | .loopEntry required greedy body =>
+    let back := (⟨addr, .backedge⟩, .loopBackedge greedy body) :: rest
+    let again := enter (false :: addr) body back
+    if required then .epsilon again
+    else if body.mustConsume then .epsilon back
+    else orderedChoice greedy again rest
+  | .loopBackedge greedy body =>
+    let again := enter (false :: addr) body ((key, action) :: rest)
+    orderedChoice greedy again rest
 
 /-- Run a continuation with path-local revisit checks. The remaining bytes
 strictly decrease on successful reads. Otherwise an action takes its key out
@@ -95,36 +130,22 @@ private def run {s : String} (all : List Key) (k : Continuation) (p : Pos s)
   | (key, action) :: rest =>
     if _hv : key ∈ fresh then
       let fresh' := fresh.erase key
-      let addr := key.address
-      match action with
+      match expand key action rest with
       | .reject => .fail
       | .accept => .done (p, writesRev.reverse)
-      | .epsilon => run all rest p fresh' writesRev
-      | .anchor a => if a.test p then run all rest p fresh' writesRev else .fail
-      | .char c =>
+      | .epsilon next => run all next p fresh' writesRev
+      | .anchor a next => if a.test p then run all next p fresh' writesRev else .fail
+      | .char c next =>
         if h : p ≠ s.endPos then
-          if p.get h = c then run all rest (p.next h) all writesRev else .fail
+          if p.get h = c then run all next (p.next h) all writesRev else .fail
         else .fail
-      | .classes cs =>
+      | .classes cs next =>
         if h : p ≠ s.endPos then
-          if p.get h ∈ cs then run all rest (p.next h) all writesRev else .fail
+          if p.get h ∈ cs then run all next (p.next h) all writesRev else .fail
         else .fail
-      | .openGroup tag body =>
-        let close := (⟨addr, .close⟩, .closeGroup tag) :: rest
-        run all (enter (false :: addr) body close) p fresh' ((2 * tag, p) :: writesRev)
-      | .closeGroup tag => run all rest p fresh' ((2 * tag + 1, p) :: writesRev)
-      | .alternate l r =>
-        .fork (run all (enter (false :: addr) l rest) p fresh' writesRev)
-          (run all (enter (true :: addr) r rest) p fresh' writesRev)
-      | .loopEntry required greedy body =>
-        let back := (⟨addr, .backedge⟩, .loopBackedge greedy body) :: rest
-        let again := enter (false :: addr) body back
-        if required then run all again p fresh' writesRev
-        else if body.mustConsume then run all back p fresh' writesRev
-        else order greedy (run all again p fresh' writesRev) (run all rest p fresh' writesRev)
-      | .loopBackedge greedy body =>
-        let again := enter (false :: addr) body ((key, action) :: rest)
-        order greedy (run all again p fresh' writesRev) (run all rest p fresh' writesRev)
+      | .save slot next => run all next p fresh' ((slot, p) :: writesRev)
+      | .choice first second =>
+        .fork (run all first p fresh' writesRev) (run all second p fresh' writesRev)
     else .fail
 termination_by (remaining p, fresh.length)
 decreasing_by

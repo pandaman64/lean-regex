@@ -30,9 +30,11 @@ with a `mustConsume` body starts at the same choice used on later iterations.
 Other optional loops have a separate initial choice. In all three cases,
 repetition reuses the same body occurrence.
 
-`ExprTreeTest.lean` compares the first result and ordered successful leaves
-after projecting writes into raw capture slots. This is differential testing,
-not a compiler-correctness theorem.
+`Expr.Ordered.tree_compile_eq` proves that replaying the capture writes on each
+Expr leaf gives exactly the compiled NFA's anchored tree, including failing
+branches. The proof relates continuation steps directly to NFA instructions
+and does not use `NFA.Path`. The first result and the ordered leaves are
+corollaries; `ExprTreeTest.lean` also compares both by execution.
 
 ## Build and test
 
