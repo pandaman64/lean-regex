@@ -11,7 +11,7 @@ open Regex.Backtracker
 open Regex.NFA.Semantics.Backtracking
 open String (Pos)
 
-namespace Regex.NFA.Semantics.BoundedBacktracker
+namespace Regex.Backtracker
 
 private def eraseThread {s : String} {nfa : NFA} (t : Thread nfa s) : Reference.Config s :=
   ((t.1.val, t.2.1), t.2.2)
@@ -163,4 +163,4 @@ public theorem captureNextEndpoint_eq_firstAtOrAfter {s : String} (nfa : NFA) (w
       (firstAtOrAfter nfa.nodes nfa.start p).map Prod.snd :=
   go_eq_firstAtOrAfter nfa wf (BVPos.start p) (BitMatrix.zero _ _) initial_covered
 
-end Regex.NFA.Semantics.BoundedBacktracker
+end Regex.Backtracker

@@ -13,7 +13,7 @@ open Regex.Backtracker
 open Regex.NFA.Semantics.Backtracking (Slots historySlots historySlots_snoc)
 open String (Pos)
 
-namespace Regex.NFA.Semantics.BoundedBacktracker
+namespace Regex.Backtracker
 
 @[expose] public section
 
@@ -255,4 +255,4 @@ theorem captureNextAuxEndpoint_run {s : String} (nfa : NFA) (wf : nfa.WellFormed
     simp only [hm, List.map_cons, hd', Bool.false_eq_true, ite_false]
     exact .step (fun h => hm ((projectSeen_here (nfa := nfa) visited state pos).mp h)) hd' ih
 
-end Regex.NFA.Semantics.BoundedBacktracker
+end Regex.Backtracker

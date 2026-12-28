@@ -155,7 +155,7 @@ private def starts (s : String) : List s.Pos := go s.startPos where
             for p in starts hay do
               let spec := firstAt nfa.nodes nfa.start p
               let vm := anchoredVM e p
-              let bt := Regex.NFA.Semantics.BoundedBacktracker.captureAnchoredSlots nfa
+              let bt := Regex.Backtracker.captureAnchoredSlots nfa
                 Regex.NFA.compile_wf p
               let project := fun (result : Option (hay.Pos × Slots hay)) =>
                 result.map fun (q, slots) => (q.offset.byteIdx, (List.range (nfa.maxTag + 1)).map fun i =>
@@ -212,9 +212,9 @@ private def anchoredEndpoint (e : Regex.Data.Expr) {s : String} (p : s.Pos) : Op
 #guard_msgs (whitespace := lax) in
 #print axioms Regex.Backtracker.captureNextBuf_eq_firstAtOrAfter
 
-/-- info: 'Regex.NFA.Semantics.BoundedBacktracker.captureNextEndpoint_eq_firstAtOrAfter' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Regex.Backtracker.captureNextEndpoint_eq_firstAtOrAfter' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms Regex.NFA.Semantics.BoundedBacktracker.captureNextEndpoint_eq_firstAtOrAfter
+#print axioms Regex.Backtracker.captureNextEndpoint_eq_firstAtOrAfter
 
 /-- info: 'Regex.IsSearchRegex.get_zero_of_firstAtOrAfter' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in

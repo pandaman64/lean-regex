@@ -50,7 +50,6 @@ end Regex.VM
 namespace Regex.Backtracker
 
 open Regex.Strategy (slotsBuffer slotsBuffer_historySlots)
-open Regex.NFA.Semantics.BoundedBacktracker
 
 /-- The production bounded backtracker agrees with ordered DFS for every buffer size.
 The projection retains exactly those slots that fit in the buffer. -/
