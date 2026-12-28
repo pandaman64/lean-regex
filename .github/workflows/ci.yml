@@ -18,7 +18,8 @@ jobs:
             # lean-action does not provide lake executable on Windows for some reason
             # - windows-latest
             - ubuntu-latest
-            - macos-latest
+            # GitHub-hosted macOS runners are currently scarce, so jobs often fail waiting in the queue.
+            # - macos-latest
       runs-on: ${{ matrix.os }}
       steps:
         - uses: actions/checkout@v4
