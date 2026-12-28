@@ -1,27 +1,21 @@
 # Ordered PikeVM correctness
 
-This experimental package verifies match priority and captures without changing the shipped engine. The reference depth-first search and the PikeVM both use the production Thompson NFA. The compiler is not reimplemented here.
+`NFA.compile` supplies the same instructions to the reference search and the PikeVM. The reference search explores branches in order and tracks visited nodes per path. The PikeVM shares a visited set across threads at each input position. Sharing that set preserves the first match and its capture slots.
+
+## Verified results
+
+| Theorem | Result |
+| --- | --- |
+| `captureAnchoredWithEnd_eq_explore` | At a fixed start, the PikeVM and the reference search agree on failure, the match endpoint, and all capture slots. |
+| `captureNextWithEnd_eq_firstAtOrAfter` | The driver agrees with the reference search on failure or on the endpoint and capture slots of the first match at the earliest successful start. The reference search tries every valid start in order, including the end of the input. |
+| `Regex.IsSearchRegex.capture_eq_firstAtOrAfter` | When `useBacktracker = false`, `Regex.capture` returns the reference capture buffer, including unset slots. `findStart` skips only failed starts. Group zero records the winning start and endpoint. |
+
+The driver theorems require `NFA.WellFormed`. The public theorem requires `Regex.IsSearchRegex` and covers the first match only. These proofs do not cover match iteration, equivalence to a lazy prefix, or Rust compatibility.
+
+## Build and test
 
 ```sh
 cd RegexCorrectnessVibe
 lake exe cache get Mathlib.Data.DFinsupp.Defs Mathlib.Tactic
 lake build --wfail
 ```
-
-## Reference search
-
-`Ordered.explore` visits `NFA.Node` instructions in branch order. Each path rejects revisiting a node at the same input position and resets its visited list after consuming a character. Sibling paths do not share that list. Captures use last-write-wins and distinguish an unset slot from a participating empty range. `Ordered.explore_stable` proves that extra fuel does not change the tree beyond the bound from the remaining UTF-8 bytes and the number of nodes. The tree is a specification, not an efficient engine.
-
-`Ordered.anchoredFirst` takes the first successful leaf at a supplied start. `Ordered.firstAtOrAfter` tries legal positions in the original string, including EOF. `firstAtOrAfter_some_iff` identifies the least successful start and its winning endpoint and captures; `firstAtOrAfter_none_iff` characterizes failure.
-
-## Verified drivers
-
-| Result | Guarantee |
-| --- | --- |
-| `captureAnchoredWithEnd_eq_explore` | The fixed-start PikeVM over any well-formed NFA agrees with ordered DFS on failure, endpoint, and all slots. The endpoint adapter erases to `captureAnchored`. |
-| `captureNextWithEnd_eq_firstAtOrAfter` | The unanchored PikeVM over any well-formed NFA chooses the same endpoint and slots as the reference search. The endpoint adapter erases to the unchanged `Regex.VM.captureNext`. An arbitrary NFA need not store its winning start in a slot. |
-| `Regex.IsSearchRegex.capture_eq_firstAtOrAfter` | Public `Regex.capture`, when using the PikeVM, returns the corresponding entire bounded buffer. `findStart` skips only failed starts, and group zero records the chosen start and endpoint, including empty matches. |
-
-The closure proof tracks unfinished DFS ancestors separately from finished nodes and the ordered frontier. This is what justifies sharing a visited set across VM threads: it does not assume paths with the same PC but different histories have identical standalone suffixes. The unanchored driver keeps higher-priority continuations ahead of a saved accept and appends new starts only when no candidate is known. The API proof reconstructs accepting NFA paths, reuses the production buffer refinement, and proves the filter cannot skip a winning start.
-
-The tests use the production compiler for nullable and consuming repetitions, bounded counts, greedy and lazy priority, missing versus empty captures, UTF-8 and left-context assertions, and competing starts. Match iteration, lazy-prefix equivalence, and Rust compatibility are outside the proof scope.
