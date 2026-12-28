@@ -18,9 +18,9 @@ namespace Regex.IsSearchRegex
 open Regex.NFA.Semantics.Backtracking
 open Regex.Strategy (slotsBuffer)
 
-/-- The prefilter skips only positions where the ordered anchored search fails. -/
+/-- Either engine agrees with ordered DFS; the prefilter skips only failed starts. -/
 theorem captureNextBuf_eq_firstAtOrAfter {re : Regex} (isr : re.IsSearchRegex)
-    (pike : re.useBacktracker = false) {s : String} (n : Nat) (p : Pos s) :
+    {s : String} (n : Nat) (p : Pos s) :
     re.captureNextBuf n p =
       (firstAtOrAfter re.nfa.nodes re.nfa.start p).map
         (fun (_, _, slots) => slotsBuffer n slots) := by
@@ -30,8 +30,11 @@ theorem captureNextBuf_eq_firstAtOrAfter {re : Regex} (isr : re.IsSearchRegex)
       rw [isr.nfa_eq] at hit
       obtain ⟨groups, _, captures, _, _⟩ := firstAt_compile_captures_history hit
       exact ⟨groups, captures⟩)
-  simp only [Regex.captureNextBuf, pike, Bool.false_eq_true, ↓reduceIte]
-  rw [VM.captureNextBuf_eq_firstAtOrAfter, ← skip]
+  cases engine : re.useBacktracker
+  · simp only [Regex.captureNextBuf, engine, Bool.false_eq_true, ↓reduceIte]
+    rw [VM.captureNextBuf_eq_firstAtOrAfter, ← skip]
+  · simp only [Regex.captureNextBuf, engine, ↓reduceIte]
+    rw [Backtracker.captureNextBuf_eq_firstAtOrAfter, ← skip]
 
 /-- Group zero uses the chosen search start and the endpoint of its winning path. -/
 theorem get_zero_of_firstAtOrAfter {re : Regex} (isr : re.IsSearchRegex)
@@ -48,16 +51,16 @@ theorem get_zero_of_firstAtOrAfter {re : Regex} (isr : re.IsSearchRegex)
     PosPlusOne.isValid_pos, PosPlusOne.pos_le_pos_iff, captures.le]
   exact ⟨rfl, rfl⟩
 
-/-- The public PikeVM capture API returns exactly the ordered leftmost-first
+/-- The public capture API returns exactly the ordered leftmost-first
 result, projected to its entire capture buffer (including unset slots). -/
 theorem capture_eq_firstAtOrAfter {re : Regex} (isr : re.IsSearchRegex)
-    (pike : re.useBacktracker = false) (s : String) :
+    (s : String) :
     re.capture s = (firstAtOrAfter re.nfa.nodes re.nfa.start s.startPos).map
       (fun (_, _, slots) => ⟨(slotsBuffer (re.maxTag + 1) slots).toArray⟩) := by
   have hn : 1 < re.maxTag + 1 := by have := isr.le_maxTag; omega
   unfold Regex.capture Regex.captures Captures.next?
   simp only [String.startPosPlusOne, PosPlusOne.isValid_pos, ↓reduceDIte, PosPlusOne.asPos_pos]
-  rw [isr.captureNextBuf_eq_firstAtOrAfter pike]
+  rw [isr.captureNextBuf_eq_firstAtOrAfter]
   cases hit : firstAtOrAfter re.nfa.nodes re.nfa.start s.startPos with
   | none => rfl
   | some matchResult =>

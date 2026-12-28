@@ -457,28 +457,13 @@ theorem epsilonFirst_resume_eq_explore {s : String} {code : Array NFA.Node} {p :
     | none => simp [epsilonFirst, explore, hv, hi, Tree.first]
     | some inst =>
       have hb := (Array.getElem?_eq_some_iff.mp hi).choose
-      have nd : (t.1 :: seen).Nodup := List.nodup_cons.mpr ⟨hv, distinct⟩
-      have bd : ∀ j ∈ t.1 :: seen, j < code.size := by
-        intro j hj
-        rcases List.mem_cons.mp hj with eq | hm
-        · exact eq ▸ hb
-        · exact bounded _ hm
-      have len : (t.1 :: seen).length ≤ code.size := by
-        rw [← List.length_range (n := code.size)]
-        exact nd.length_le_of_subset (fun j hj => List.mem_range.mpr (bd j hj))
-      have nb : budget code.size p (t.1 :: seen) ≤ n := by
-        simp only [budget, List.length_cons] at len enough ⊢
-        omega
-      have stay (u : Thread s) := ih (seen := t.1 :: seen) (t := u) nb nd bd
+      obtain ⟨nd, bd, shrink⟩ := budget_cons p hv hb distinct bounded
+      have stay (u : Thread s) := ih (seen := t.1 :: seen) (t := u) (by omega) nd bd
       have advance (h : p ≠ s.endPos) (j : Nat) :
           explore code (budget code.size (p.next h) []) j (p.next h) [] t.2 =
           explore code n j (p.next h) [] t.2 := by
-        have hlt : remaining (p.next h) + 1 ≤ remaining p := bytes_next_lt h
-        have hmul := Nat.mul_le_mul_right (code.size + 1) hlt
-        rw [Nat.add_mul, Nat.one_mul] at hmul
-        apply explore_stable (Nat.le_refl _) _ (by simp) (by simp)
-        simp only [budget, List.length_nil, Nat.sub_zero] at enough ⊢
-        omega
+        have hbudget := budget_next code.size seen h
+        exact explore_stable (Nat.le_refl _) (by omega) (by simp) (by simp)
       cases inst <;> simp [epsilonFirst, explore, hv, hi, Tree.first, NFA.Node.onFrontier,
         epsilonChildren, resumeFrame, frameFirst, stay, NFA.Node.isDone_def]
       · split <;> simp [frameFirst, stay, Tree.first]
