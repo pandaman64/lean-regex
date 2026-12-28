@@ -2,6 +2,7 @@ module
 
 public import RegexCorrectnessVibe.ExprTree.Basic
 import all RegexCorrectnessVibe.ExprTree.Basic
+import all Regex.Data.Expr.Basic
 import all Regex.NFA.Compile.ProofData.Basic
 import all Regex.NFA.Compile.Basic
 
@@ -12,7 +13,7 @@ open Regex.NFA.Compile.ProofData renaming nfa → baseNfa
 namespace Regex.Data.Expr.Ordered
 
 /-- Only the assignment of syntax keys to addresses. No NFA instruction is emitted. -/
-@[expose] public def labelOrder (addr : Address) : Expr → Array Key
+private def labelOrder (addr : Address) : Expr → Array Key
   | .concat l r => labelOrder (true :: addr) r ++ labelOrder (false :: addr) l
   | .alternate l r => labelOrder (false :: addr) l ++ labelOrder (true :: addr) r ++ #[⟨addr, .entry⟩]
   | .group _ body => #[⟨addr, .close⟩] ++ labelOrder (false :: addr) body ++ #[⟨addr, .entry⟩]
@@ -271,7 +272,7 @@ private theorem order_perm (addr : Address) (e : Expr) :
     exact (List.perm_append_comm (l₂ := [_])).trans (.cons _ (.cons _ (ih _)))
 
 /-- Syntax keys in production instruction order, including the accepting instruction. -/
-@[expose] public def compiledLabels (e : Expr) : Array Key := #[⟨[], .accept⟩] ++ labelOrder [] e
+private def compiledLabels (e : Expr) : Array Key := #[⟨[], .accept⟩] ++ labelOrder [] e
 
 private theorem labels_perm (e : Expr) : (compiledLabels e).toList.Perm (⟨[], .accept⟩ :: keys [] e) := by
   simpa [compiledLabels] using (order_perm [] e).cons (⟨[], .accept⟩ : Key)
@@ -281,5 +282,18 @@ private theorem compiled_root (e : Expr) : Compiled (NFA.compile e) (compiledLab
   refine ⟨rfl, ?_⟩
   change ((#[(⟨[], .accept⟩ : Key)]) ++ labelOrder [] e)[1 + i]? = _
   rw [Array.getElem?_append_right (by simp), Array.size_singleton, Nat.add_sub_cancel_left]
+
+-- The two split instructions have distinct keys; they enter the same body.
+example :
+    let e := Expr.loop false true .epsilon
+    let labels := compiledLabels e
+    let nodes := (Regex.NFA.compile e).nodes
+    labels.size = nodes.size ∧ labels.toList.zip nodes.toList =
+      [(⟨[], .accept⟩, .done), (⟨[], .backedge⟩, .split 2 0),
+        (⟨[false], .entry⟩, .epsilon 1), (⟨[], .entry⟩, .split 2 0)] := by
+  constructor
+  · rfl
+  · have h : Expr.epsilon.mustConsume = false := rfl
+    simp [compiledLabels, labelOrder, NFA.compile, NFA.done, NFA.pushRegex, NFA.pushNode, NFA.start, NFA.size, h]
 
 end Regex.Data.Expr.Ordered

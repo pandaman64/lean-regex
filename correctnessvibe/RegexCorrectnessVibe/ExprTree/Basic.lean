@@ -58,7 +58,7 @@ private def enter (addr : Address) (e : Expr) (k : Continuation) : Continuation 
 
 /-- The finite set of action keys available at each input position. This is
 computed from the Expr alone; it does not count dynamic continuation frames. -/
-def keys (addr : Address) (e : Expr) : List Key :=
+private def keys (addr : Address) (e : Expr) : List Key :=
   match e with
   | .concat l r => keys (false :: addr) l ++ keys (true :: addr) r
   | .alternate l r => ⟨addr, .entry⟩ :: (keys (false :: addr) l ++ keys (true :: addr) r)

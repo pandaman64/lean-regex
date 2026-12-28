@@ -43,7 +43,7 @@ corollaries; `ExprTreeTest.lean` also compares both by execution.
 The compiler proof assigns syntax keys to real instruction addresses. A
 single fragment invariant records both the preserved instructions and their
 keys on the range appended by `pushRegex`. The tree-equality and endpoint
-proofs share its fragment decomposition lemmas; neither builds a second
+proofs share the same one-step correspondence; neither builds a second
 instruction array. A loop's body range excludes its patched backedge.
 
 `Expr.Ordered.firstAtOrAfter_compile_eq` extends this result to unanchored
