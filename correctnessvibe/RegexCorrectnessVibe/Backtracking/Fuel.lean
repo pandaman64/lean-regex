@@ -17,6 +17,28 @@ theorem bytes_next_lt {s : String} {p : Pos s} (h : p ≠ s.endPos) :
   unfold remaining
   omega
 
+/-- A fresh in-bounds control extends the local history and strictly reduces the budget. -/
+theorem budget_cons {s : String} (p : Pos s) {size pc : Nat} {seen : List Nat}
+    (fresh : pc ∉ seen) (hpc : pc < size) (nodup : seen.Nodup) (bounds : ∀ j ∈ seen, j < size) :
+    (pc :: seen).Nodup ∧ (∀ j ∈ pc :: seen, j < size) ∧
+      budget size p (pc :: seen) < budget size p seen := by
+  have nd := List.nodup_cons.mpr ⟨fresh, nodup⟩
+  have bd : ∀ j ∈ pc :: seen, j < size := by simpa using And.intro hpc bounds
+  refine ⟨nd, bd, ?_⟩
+  have len : (pc :: seen).length ≤ size := by
+    rw [← List.length_range (n := size)]
+    exact nd.length_le_of_subset fun j hj => List.mem_range.mpr (bd j hj)
+  simp only [budget, List.length_cons] at len ⊢
+  omega
+
+/-- Consuming input lowers the budget even when the local history is reset. -/
+theorem budget_next {s : String} {p : Pos s} (size : Nat) (seen : List Nat) (h : p ≠ s.endPos) :
+    budget size (p.next h) [] < budget size p seen := by
+  have hmul := Nat.mul_le_mul_right (size + 1) (bytes_next_lt h)
+  rw [Nat.succ_mul] at hmul
+  simp only [budget, List.length_nil, Nat.sub_zero]
+  omega
+
 /-- Once sufficiently fuelled, the ordered tree does not depend on the fuel.
 The invariant tracks both remaining input bytes and unvisited local controls. -/
 theorem explore_stable {s : String} {code : Array NFA.Node} {n m pc : Nat} {p : Pos s}
@@ -36,29 +58,13 @@ theorem explore_stable {s : String} {code : Array NFA.Node} {n m pc : Nat} {p : 
       | none => simp [explore, hp, hc]
       | some instruction =>
         have hpc := (Array.getElem?_eq_some_iff.mp hc).choose
-        have hd' : (pc :: seen).Nodup := List.nodup_cons.mpr ⟨hp, hd⟩
-        have hb' : ∀ j ∈ pc :: seen, j < code.size := by
-          intro j hj
-          rcases List.mem_cons.mp hj with rfl | hj
-          · exact hpc
-          · exact hb j hj
-        have hlen : (pc :: seen).length ≤ code.size := by
-          rw [← List.length_range (n := code.size)]
-          exact hd'.length_le_of_subset (fun j hj => List.mem_range.mpr (hb' j hj))
-        have shrink : budget code.size p (pc :: seen) < budget code.size p seen := by
-          simp only [budget, List.length_cons] at hlen ⊢
-          omega
+        obtain ⟨hd', hb', shrink⟩ := budget_cons p hp hpc hd hb
         have stay {next : Nat} {caps : Slots s} :
             explore code n next p (pc :: seen) caps = explore code m next p (pc :: seen) caps :=
           ih (by omega) (by omega) hd' hb'
         have advance (h : p ≠ s.endPos) {next : Nat} :
             explore code n next (p.next h) [] slots = explore code m next (p.next h) [] slots := by
-          have hlt := bytes_next_lt h
-          have hmul := Nat.mul_le_mul_right (code.size + 1) (show remaining (p.next h) + 1 ≤ remaining p by omega)
-          rw [Nat.add_mul, Nat.one_mul] at hmul
-          have hbudget : budget code.size (p.next h) [] < budget code.size p seen := by
-            simp only [budget, List.length_nil, Nat.sub_zero]
-            omega
+          have hbudget := budget_next code.size seen h
           exact ih (by omega) (by omega) (by simp) (by simp)
         cases instruction <;> simp only [explore, hp, hc, ite_false]
         · exact stay

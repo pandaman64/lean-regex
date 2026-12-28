@@ -5,7 +5,7 @@ public import RegexCorrectnessVibe.BoundedBacktracker.Priority
 import all RegexCorrectnessVibe.BoundedBacktracker.Priority
 
 open String (Pos)
-open Regex.NFA.Semantics.Backtracking (Slots Tree budget explore firstAt remaining bytes_next_lt)
+open Regex.NFA.Semantics.Backtracking (Slots Tree budget budget_cons budget_next explore firstAt)
 
 @[expose]
 public section
@@ -166,33 +166,20 @@ theorem local_explore {s : String} (code : Array NFA.Node) (fuel pc : Nat) (p : 
         rcases List.mem_cons.mp hk with rfl | hk
         · exact Pos.le_refl _
         · exact past k hk
-      have nodup' : (seenAt p active).Nodup := by
-        simpa [active, List.nodup_cons] using And.intro fresh nodup
-      have bounds' : ∀ j ∈ seenAt p active, j < code.size := by
-        simpa [active] using And.intro hpc bounds
-      have hlen : (seenAt p active).length ≤ code.size := by
-        rw [← List.length_range (n := code.size)]
-        exact nodup'.length_le_of_subset fun j hj => List.mem_range.mpr (bounds' j hj)
+      obtain ⟨nodup', bounds', shrink⟩ := budget_cons p fresh hpc nodup bounds
+      have here : seenAt p active = pc :: seenAt p seen := seenAt_cons ..
+      rw [← here] at nodup' bounds' shrink
       have stay {next : Nat} {updated : Slots s} :
           ∃ hit, Local code active [((next, p), updated)] hit ∧
             hit.map result = (explore code fuel next p (pc :: seenAt p seen) updated).first := by
-        have hlt : budget code.size p (seenAt p active) < budget code.size p (seenAt p seen) := by
-          simp only [active, seenAt_cons, List.length_cons, budget] at hlen ⊢
-          omega
-        simpa [active] using ih next p active updated (by omega) past' nodup' bounds'
+        simpa only [here] using ih next p active updated (by omega) past' nodup' bounds'
       have advance (h : p ≠ s.endPos) {next : Nat} :
           ∃ hit, Local code active [((next, p.next h), slots)] hit ∧
             hit.map result = (explore code fuel next (p.next h) [] slots).first := by
         have strict : ∀ k ∈ active, k.2 < p.next h := fun k hk =>
           Nat.lt_of_le_of_lt (past' k hk) (Pos.lt_next (h := h))
         have reset := seenAt_eq_nil_of_lt strict
-        have hlt := bytes_next_lt h
-        have hmul := Nat.mul_le_mul_right (code.size + 1)
-          (show remaining (p.next h) + 1 ≤ remaining p by omega)
-        rw [Nat.add_mul, Nat.one_mul] at hmul
-        have hbudget : budget code.size (p.next h) [] < budget code.size p (seenAt p seen) := by
-          simp only [budget, List.length_nil, Nat.sub_zero]
-          omega
+        have hbudget := budget_next code.size (seenAt p seen) h
         simpa [reset] using ih next (p.next h) active slots (by rw [reset]; omega)
           (fun k hk => Pos.le_of_lt (strict k hk)) (by simp [reset]) (by simp [reset])
       have reject (no : accept code (pc, p) = false) (dead : children code t = []) :
