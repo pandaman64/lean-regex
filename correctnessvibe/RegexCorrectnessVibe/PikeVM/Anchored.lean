@@ -3,11 +3,11 @@ module
 import all Regex.VM.Basic
 import all Regex.Data.SparseSet.Basic
 import all RegexCorrectness.VM.CharStep.Basic
-public import RegexCorrectnessVibe.AnchoredVM
-import all RegexCorrectnessVibe.AnchoredVM
-public import RegexCorrectnessVibe.PikeBridge.Projection
-import all RegexCorrectnessVibe.PikeBridge.Projection
-import all RegexCorrectnessVibe.PikeBridge.Closure
+public import RegexCorrectnessVibe.PikeVM.AnchoredVM
+import all RegexCorrectnessVibe.PikeVM.AnchoredVM
+public import RegexCorrectnessVibe.PikeVM.Projection
+import all RegexCorrectnessVibe.PikeVM.Projection
+import all RegexCorrectnessVibe.PikeVM.Closure
 
 /-!
 # Anchored PikeVM correctness for arbitrary well-formed NFAs
@@ -17,13 +17,14 @@ The invariant keeps the current accept candidate below higher-priority work.
 -/
 
 open String (Pos)
+open Regex.NFA.Semantics.Backtracking
 open Regex (NFA HistoryStrategy)
 open Regex.VM (εStack εClosure)
 
 @[expose]
 public section
 
-namespace Regex.Data.Expr.Ordered
+namespace Regex.VM
 
 private theorem eachStepChar_go_preserves_resume {s : String} (nfa : NFA) (wf : nfa.WellFormed)
     (p : Pos s) (ne : p ≠ s.endPos) (current next : Regex.VM.SearchState (HistoryStrategy s) nfa)
@@ -184,6 +185,6 @@ theorem captureAnchoredWithEnd_eq_explore {s : String} (nfa : NFA) (wf : nfa.Wel
   rw [hv, hr] at he
   simpa [projectStack, start, frameFirst, firstThread, historySlots] using he
 
-end Regex.Data.Expr.Ordered
+end Regex.VM
 
 end

@@ -1,21 +1,21 @@
 module
 
 public import Regex.NFA.Compile.Basic
-public import RegexCorrectnessVibe.SearchTree
+public import RegexCorrectnessVibe.Backtracking.Tree
+public import RegexCorrectnessVibe.Backtracking.Slots
 
+open Regex.Data (Expr)
 open String (Pos)
 
 @[expose]
 public section
 
-namespace Regex.Data.Expr.Ordered
+namespace Regex.NFA.Semantics.Backtracking
 
 def remaining {s : String} (p : Pos s) : Nat := s.utf8ByteSize - p.offset.byteIdx
 
 def budget {s : String} (size : Nat) (p : Pos s) (seen : List Nat) : Nat :=
   remaining p * (size + 1) + (size - seen.length) + 1
-
-abbrev Slots (s : String) := Nat → Option (Pos s)
 
 /-- Enumerate the ordered, cycle-free paths. Siblings do not share a visited
 set: this is depth-first search, not PikeVM's cross-thread deduplication. -/
@@ -60,6 +60,6 @@ def observeLean {s : String} (e : Expr) (p : Pos s) (tags : List Nat) : Option (
     let r ← slots (2 * tag + 1)
     return (l.offset.byteIdx, r.offset.byteIdx))
 
-end Regex.Data.Expr.Ordered
+end Regex.NFA.Semantics.Backtracking
 
 end

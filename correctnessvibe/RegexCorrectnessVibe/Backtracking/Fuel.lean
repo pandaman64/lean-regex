@@ -1,13 +1,13 @@
 module
 
-public import RegexCorrectnessVibe.Ordered
+public import RegexCorrectnessVibe.Backtracking.Basic
 
 open String (Pos)
 
 @[expose]
 public section
 
-namespace Regex.Data.Expr.Ordered
+namespace Regex.NFA.Semantics.Backtracking
 
 theorem bytes_next_lt {s : String} {p : Pos s} (h : p ≠ s.endPos) :
     remaining (p.next h) < remaining p := by
@@ -72,6 +72,6 @@ theorem explore_stable {s : String} {code : Array NFA.Node} {n m pc : Nat} {p : 
           next h => split <;> first | exact advance h | rfl
           next => rfl
 
-end Regex.Data.Expr.Ordered
+end Regex.NFA.Semantics.Backtracking
 
 end

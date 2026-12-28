@@ -1,6 +1,6 @@
 module
 
-public import RegexCorrectnessVibe.UnanchoredSpec
+public import RegexCorrectnessVibe.Backtracking.Search
 public import RegexCorrectness.Regex.Basic
 import RegexCorrectness.Regex.OptimizationInfo
 import Regex.Data.String
@@ -10,21 +10,9 @@ open String (Pos)
 
 public section
 
-namespace Regex.Data.Expr.Ordered
+namespace Regex.IsSearchRegex
 
-/-- Skipping `[p, q)` preserves the start, endpoint, and slots of the first
-ordered result if no anchored search succeeds in that interval. -/
-theorem firstAtOrAfter_eq_of_skip {s : String} {code : Array NFA.Node} {entry : Nat}
-    {p q : Pos s} (hpq : p ≤ q)
-    (skip : ∀ r, p ≤ r → r < q → anchoredFirst code entry r = none) :
-    firstAtOrAfter code entry p = firstAtOrAfter code entry q := by
-  rcases Pos.lt_or_eq_of_le hpq with hpq' | rfl
-  · have ne : p ≠ s.endPos := Pos.ne_endPos_of_lt hpq'
-    rw [firstAtOrAfter_eq code entry p, skip p (Pos.le_refl _) hpq', dite_eq_right ne]
-    exact firstAtOrAfter_eq_of_skip (Pos.next_le_of_lt hpq')
-      (fun r hnr => skip r (Pos.le_trans Pos.le_next hnr))
-  · rfl
-termination_by p
+open Regex.NFA.Semantics.Backtracking
 
 /-- The capture prefilter preserves the entire ordered result when each
 anchored success witnesses a capture of the search regex's expression. The
@@ -44,6 +32,6 @@ theorem firstAtOrAfter_eq_of_findStart {s : String} {re : Regex} (isr : re.IsSea
     obtain ⟨groups, cap⟩ := captures r e slots hit
     exact (Regex.OptimizationInfo.findStart_completeness isr.optimizationInfo_eq hpr hrq cap).elim
 
-end Regex.Data.Expr.Ordered
+end Regex.IsSearchRegex
 
 end

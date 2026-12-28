@@ -1,6 +1,6 @@
 module
 
-public import RegexCorrectnessVibe.PikeBridge.UnanchoredDriver
+public import RegexCorrectnessVibe.PikeVM.Unanchored
 import all RegexCorrectness.VM.Correspondence.Refinement.Refinement
 public import RegexCorrectness.Strategy.Materialize.Lemmas
 
@@ -9,7 +9,9 @@ open Regex.Strategy (materializeUpdates materializeUpdates_snoc)
 
 @[expose] public section
 
-namespace Regex.Data.Expr.Ordered
+open Regex.NFA.Semantics.Backtracking
+
+namespace Regex.Strategy
 
 /-- Project the ordered slot function to the public engine's bounded buffer. -/
 def slotsBuffer {s : String} (n : Nat) (slots : Slots s) : Buffer s n :=
@@ -27,11 +29,11 @@ theorem slotsBuffer_historySlots {s : String} (n : Nat) (h : List (Nat × Pos s)
     · subst j; simp [slotsBuffer]
     · simp [slotsBuffer, eq, Ne.symm eq]
 
-end Regex.Data.Expr.Ordered
+end Regex.Strategy
 
 namespace Regex.VM
 
-open Regex.Data.Expr.Ordered
+open Regex.Strategy (slotsBuffer slotsBuffer_historySlots)
 
 theorem captureNextBuf_eq_firstAtOrAfter {s : String} (nfa : NFA) (wf : nfa.WellFormed)
     (n : Nat) (p : Pos s) :

@@ -1,8 +1,8 @@
 module
 
-public import RegexCorrectnessVibe.PikeBridge.Buffer
-public import RegexCorrectnessVibe.PikeBridge.OrderedPath
-public import RegexCorrectnessVibe.PikeBridge.SkipStarts
+public import RegexCorrectnessVibe.Search.Buffer
+public import RegexCorrectnessVibe.Backtracking.Path
+public import RegexCorrectnessVibe.Search.Prefilter
 import all Regex.Regex.Basic
 import all Regex.Regex.Captures
 import all Regex.Regex.Utilities
@@ -15,7 +15,8 @@ public section
 
 namespace Regex.IsSearchRegex
 
-open Regex.Data.Expr.Ordered
+open Regex.NFA.Semantics.Backtracking
+open Regex.Strategy (slotsBuffer)
 
 /-- The prefilter skips only positions where the ordered anchored search fails. -/
 theorem captureNextBuf_eq_firstAtOrAfter {re : Regex} (isr : re.IsSearchRegex)

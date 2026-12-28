@@ -1,4 +1,5 @@
 module
 
-public import RegexCorrectnessVibe.AnchoredVM
-public import RegexCorrectnessVibe.PikeBridge
+public import RegexCorrectnessVibe.Backtracking
+public import RegexCorrectnessVibe.PikeVM
+public import RegexCorrectnessVibe.Search

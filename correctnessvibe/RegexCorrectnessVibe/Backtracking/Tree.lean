@@ -3,7 +3,7 @@ module
 @[expose]
 public section
 
-namespace Regex.Data.Expr.Ordered
+namespace Regex.NFA.Semantics.Backtracking
 
 /-- Ordered, finite backtracking tree for a fixed input. Read and anchor nodes are
 contracted; effects on the successful path are kept in the leaf payload. -/
@@ -35,6 +35,6 @@ def first : Tree α → Option α
 
 end Tree
 
-end Regex.Data.Expr.Ordered
+end Regex.NFA.Semantics.Backtracking
 
 end

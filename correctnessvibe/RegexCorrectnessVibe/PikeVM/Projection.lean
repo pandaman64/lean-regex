@@ -4,9 +4,8 @@ import all Regex.VM.Basic
 import all Regex.Data.SparseSet.Basic
 import all RegexCorrectness.VM.EpsilonClosure.Basic
 import all RegexCorrectness.Data.SparseSet
-public import RegexCorrectnessVibe.PikeBridge.Closure
-public import RegexCorrectnessVibe.Ordered
-import all RegexCorrectnessVibe.PikeBridge.Closure
+public import RegexCorrectnessVibe.PikeVM.Closure
+import all RegexCorrectnessVibe.PikeVM.Closure
 
 /-!
 # Production PikeVM projection
@@ -16,21 +15,14 @@ Refine epsilon closure and a single consuming step to the abstract worklist.
 -/
 
 open String (Pos)
+open Regex.NFA.Semantics.Backtracking
 open Regex (NFA HistoryStrategy)
 open Regex.VM (εStack εClosure)
 
 @[expose]
 public section
 
-namespace Regex.Data.Expr.Ordered
-
-/-- Replay the VM history as the slot function used by `explore`. -/
-def historySlots {s : String} (h : List (Nat × Pos s)) : Slots s :=
-  h.foldl (fun slots (i, p) j => if j = i then some p else slots j) (fun _ => none)
-
-@[simp] theorem historySlots_snoc {s : String} (h : List (Nat × Pos s)) (i : Nat) (p : Pos s) :
-    historySlots (h ++ [(i, p)]) = fun j => if j = i then some p else historySlots h j := by
-  simp [historySlots, List.foldl_append]
+namespace Regex.VM
 
 private def projectStack {s : String} {nfa : NFA} (stack : εStack (HistoryStrategy s) nfa) : List (Thread s) :=
   stack.map fun (h, pc) => (pc.val, historySlots h)
@@ -310,6 +302,6 @@ private theorem seenStates_of_empty {n : Nat} {st : Regex.Data.SparseSet n} (h :
   apply propext
   exact ⟨fun ⟨i, _, hm⟩ => Regex.Data.SparseSet.not_mem_of_isEmpty h hm, False.elim⟩
 
-end Regex.Data.Expr.Ordered
+end Regex.VM
 
 end

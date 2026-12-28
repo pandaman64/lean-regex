@@ -2,22 +2,23 @@ module
 
 import all Regex.VM.Basic
 import all Regex.Data.SparseSet.Basic
-public import RegexCorrectnessVibe.PikeBridge.Driver
-import all RegexCorrectnessVibe.PikeBridge.Driver
-import all RegexCorrectnessVibe.PikeBridge.Projection
-import all RegexCorrectnessVibe.PikeBridge.Closure
-public import RegexCorrectnessVibe.UnanchoredVM
-import all RegexCorrectnessVibe.UnanchoredVM
-public import RegexCorrectnessVibe.UnanchoredSpec
+public import RegexCorrectnessVibe.PikeVM.Anchored
+import all RegexCorrectnessVibe.PikeVM.Anchored
+import all RegexCorrectnessVibe.PikeVM.Projection
+import all RegexCorrectnessVibe.PikeVM.Closure
+public import RegexCorrectnessVibe.PikeVM.UnanchoredVM
+import all RegexCorrectnessVibe.PikeVM.UnanchoredVM
+public import RegexCorrectnessVibe.Backtracking.Search
 
 open String (Pos)
+open Regex.NFA.Semantics.Backtracking
 open Regex (NFA HistoryStrategy)
 open Regex.VM (εStack εClosure)
 
 @[expose]
 public section
 
-namespace Regex.Data.Expr.Ordered
+namespace Regex.VM
 
 private abbrev State {s : String} (nfa : NFA) := Regex.VM.SearchState (HistoryStrategy s) nfa
 
@@ -201,6 +202,6 @@ theorem captureNext_eq_firstAtOrAfter_slots {s : String} (nfa : NFA) (wf : nfa.W
   rw [← Regex.VM.captureNextWithEnd_erase]
   simpa only [Option.map_map, Function.comp_def] using eq
 
-end Regex.Data.Expr.Ordered
+end Regex.VM
 
 end

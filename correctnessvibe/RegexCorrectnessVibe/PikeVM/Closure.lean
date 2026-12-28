@@ -1,6 +1,6 @@
 module
 
-public import RegexCorrectnessVibe.OrderedFuel
+public import RegexCorrectnessVibe.Backtracking.Fuel
 
 /-!
 # Ordered epsilon closure and priority preservation
@@ -10,11 +10,12 @@ path-local DFS, first for abstract continuations and then across a character.
 -/
 
 open String (Pos)
+open Regex.NFA.Semantics.Backtracking
 
 @[expose]
 public section
 
-namespace Regex.Data.Expr.Ordered
+namespace Regex.VM
 
 private theorem isSome_choice {α : Type} (a b : Option α) :
     (a <|> b).isSome = (a.isSome || b.isSome) := by cases a <;> rfl
@@ -536,6 +537,6 @@ private theorem frameFirst_filter {s : String} {α : Type} (k : Thread s → Opt
 private theorem FrontierCoverage.empty {s : String} (code : Array NFA.Node) (p : Pos s) :
     FrontierCoverage code p [] (fun _ => False) [] := by constructor <;> simp
 
-end Regex.Data.Expr.Ordered
+end Regex.VM
 
 end

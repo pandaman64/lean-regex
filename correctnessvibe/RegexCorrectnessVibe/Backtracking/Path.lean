@@ -2,18 +2,18 @@ module
 
 import all Regex.NFA
 import all RegexCorrectness.Strategy.Materialize.Basic
-public import RegexCorrectnessVibe.UnanchoredSpec
-public import RegexCorrectnessVibe.PikeBridge.Projection
+public import RegexCorrectnessVibe.Backtracking.Search
 public import RegexCorrectness.Strategy.Materialize.Naturality
 
 open Regex (NFA)
 open Regex.Strategy (equivPos materializeRegexGroups materializeUpdates)
+open Regex.Data (Expr)
 open String (Pos PosPlusOne)
 
 @[expose]
 public section
 
-namespace Regex.Data.Expr.Ordered
+namespace Regex.NFA.Semantics.Backtracking
 
 /-! A successful leaf of the ordered interpreter follows a production NFA
 path and replays exactly its `save` instructions. The ordering matters only
@@ -163,6 +163,6 @@ theorem anchoredFirst_compile_group_zero {s : String} {e : Expr} {p q : Pos s} {
   cases caps
   simpa using project 0
 
-end Regex.Data.Expr.Ordered
+end Regex.NFA.Semantics.Backtracking
 
 end

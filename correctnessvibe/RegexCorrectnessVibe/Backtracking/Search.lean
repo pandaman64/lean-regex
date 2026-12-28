@@ -1,15 +1,16 @@
 module
 
-public import RegexCorrectnessVibe.OrderedFuel
+public import RegexCorrectnessVibe.Backtracking.Fuel
 import Regex.Data.String
 
 open Regex (NFA)
+open Regex.Data (Expr)
 open String (Pos)
 
 @[expose]
 public section
 
-namespace Regex.Data.Expr.Ordered
+namespace Regex.NFA.Semantics.Backtracking
 
 /-- The first ordered DFS result from one start, with no captures initially set. -/
 def anchoredFirst {s : String} (code : Array NFA.Node) (entry : Nat) (p : Pos s) :
@@ -111,6 +112,20 @@ theorem firstAtOrAfter_none_iff {s : String} {code : Array NFA.Node} {entry : Na
       contradiction
 termination_by p
 
-end Regex.Data.Expr.Ordered
+/-- Skipping `[p, q)` preserves the start, endpoint, and slots of the first
+ordered result if no anchored search succeeds in that interval. -/
+theorem firstAtOrAfter_eq_of_skip {s : String} {code : Array NFA.Node} {entry : Nat}
+    {p q : Pos s} (hpq : p ≤ q)
+    (skip : ∀ r, p ≤ r → r < q → anchoredFirst code entry r = none) :
+    firstAtOrAfter code entry p = firstAtOrAfter code entry q := by
+  rcases Pos.lt_or_eq_of_le hpq with hpq' | rfl
+  · have ne : p ≠ s.endPos := Pos.ne_endPos_of_lt hpq'
+    rw [firstAtOrAfter_eq code entry p, skip p (Pos.le_refl _) hpq', dite_eq_right ne]
+    exact firstAtOrAfter_eq_of_skip (Pos.next_le_of_lt hpq')
+      (fun r hnr => skip r (Pos.le_trans Pos.le_next hnr))
+  · rfl
+termination_by p
+
+end Regex.NFA.Semantics.Backtracking
 
 end
