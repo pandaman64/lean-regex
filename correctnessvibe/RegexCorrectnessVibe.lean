@@ -1,5 +1,6 @@
 module
 
 public import RegexCorrectnessVibe.Backtracking
+public import RegexCorrectnessVibe.ExprTree
 public import RegexCorrectnessVibe.PikeVM
 public import RegexCorrectnessVibe.Search

@@ -1,0 +1,91 @@
+import Regex
+import Regex.Syntax.Parser
+import RegexCorrectnessVibe.Backtracking.Search
+import RegexCorrectnessVibe.ExprTree
+
+open Regex.Data
+open Regex.NFA.Semantics.Backtracking
+
+private def exprLeaves (e : Expr) (s : String) : List (Nat × List (Nat × Nat)) :=
+  (Expr.Ordered.tree e s.startPos).leaves.map fun (q, writes) =>
+    (q.offset.byteIdx, writes.map fun (slot, p) => (slot, p.offset.byteIdx))
+
+#eval show IO Unit from do
+  let e := Expr.loop false true (.group 1 .epsilon)
+  let s := ""
+  let expected := [(0, [(2, 0), (3, 0)]), (0, [])]
+  unless exprLeaves e s == expected do
+    throw (IO.userError "greedy nullable star must try the empty capture before skipping")
+  unless exprLeaves (.loop false false (.group 1 .epsilon)) s == expected.reverse do
+    throw (IO.userError "lazy nullable star must try skipping before the empty capture")
+  unless exprLeaves (.alternate .epsilon .epsilon) s == [(0, []), (0, [])] do
+    throw (IO.userError "identical successes on sibling branches remain two leaves")
+  unless exprLeaves (.group 1 (.concat (.char 'a') (.group 1 .epsilon))) "a" ==
+      [(1, [(2, 0), (2, 1), (3, 1), (3, 1)])] do
+    throw (IO.userError "a nested occurrence of the same tag must preserve every write in order")
+
+private abbrev Observation := Nat × List (Option Nat)
+
+private def observe {s : String} (n : Nat) (r : s.Pos × Slots s) : Observation :=
+  (r.1.offset.byteIdx, (List.range n).map fun i => (r.2 i).map (·.offset.byteIdx))
+
+private def starts (s : String) (p : s.Pos) : List s.Pos :=
+  p :: if h : p = s.endPos then [] else starts s (p.next h)
+termination_by p
+
+private def compareAt (e : Expr) {s : String} (p : s.Pos) : IO Unit := do
+  let nfa := Regex.NFA.compile e
+  let n := nfa.maxTag + 1
+  let newTree := Expr.Ordered.tree e p
+  let project := fun (r : Expr.Ordered.Result s) => observe n (r.1, historySlots r.2)
+  let leaves := newTree.leaves
+  unless leaves.all (fun (_, writes) => writes.all fun (slot, _) => slot < n) do
+    throw (IO.userError s!"{repr e} wrote outside the production capture slots")
+  let actual := leaves.map project
+  let expected := (tree e p).leaves.map (observe n)
+  unless newTree.first.map project == (firstAt nfa.nodes nfa.start p).map (observe n) &&
+      actual == expected do
+    throw (IO.userError s!"{repr e} on {repr s} at {p.offset.byteIdx}: Expr {repr actual}; NFA {repr expected}")
+
+#eval show IO Unit from do
+  -- Guard only the loop split, and the first case can incorrectly consume a.
+  let revisitChoice := Expr.loop true true (.alternate .epsilon (.char 'a'))
+  -- Guard the loop split and the body entry, and the second case can still
+  -- incorrectly consume b by revisiting the choice *inside* the body.
+  let revisitInterior := Expr.loop false true
+    (.concat (.alternate (.char 'a') .epsilon) (.alternate .epsilon (.char 'b')))
+  for (e, hay, endpoint) in [(revisitChoice, "a", 0), (revisitInterior, "ab", 1)] do
+    unless (Expr.Ordered.tree e hay.startPos).first.map (·.1.offset.byteIdx) == some endpoint do
+      throw (IO.userError s!"unexpected first endpoint for {repr e} on {repr hay}")
+    for p in starts hay hay.startPos do
+      compareAt e p
+  compareAt (.group 1 (.concat (.char 'a') (.group 1 .epsilon))) "a".startPos
+  for (pattern, hay) in [
+      ("()*", ""), ("()*?", ""), ("()+", ""), ("^(|a)*b$", "ab"),
+      ("^(a|$)+$", "a"), ("^(a|$)(a|$)*$", "a"),
+      ("(((b|(a*?)))+)*", "ba"), ("((|é)*)*b", "éb"), ("((a)|b)*", "ab"),
+      ("[aé]+?b", "aéb"), ("ab|()", "ac"), ("(é|)\\b", "éa"), ("$", "猫")] do
+    let .ok e := Regex.Syntax.Parser.parse pattern
+      | throw (IO.userError s!"failed to parse {pattern}")
+    for p in starts hay hay.startPos do
+      compareAt e p
+
+/-- Exprs of a given height, including repeated tags and every loop mode. -/
+private def expressions : Nat → List Expr
+  | 0 => [.empty, .epsilon, .anchor .eos, .anchor .wordBoundary, .char 'a', .char 'é']
+  | n + 1 =>
+    let smaller := expressions n
+    let unary := smaller.flatMap fun e =>
+      [.group 1 e, .loop false true e, .loop false false e, .loop true true e, .loop true false e]
+    let binary := smaller.flatMap fun l =>
+      (expressions 0).flatMap fun r => [.concat l r, .concat r l, .alternate l r, .alternate r l]
+    unary ++ binary
+
+#eval show IO Unit from do
+  let mut count := 0
+  for e in expressions 0 ++ expressions 1 ++ expressions 2 do
+    for hay in ["", "a", "aa", "é", "aé", "éa", "aéa", "b"] do
+      for p in starts hay hay.startPos do
+        compareAt e p
+        count := count + 1
+  IO.println s!"{count} Expr/NFA anchored comparisons agree (first result and ordered leaves, all slots)"

@@ -17,6 +17,23 @@
 
 The driver theorems require `NFA.WellFormed`. The public theorem requires `Regex.IsSearchRegex` and covers the first match only. These proofs do not cover match iteration, equivalence to a lazy prefix, or Rust compatibility.
 
+## Expr tree prototype
+
+`ExprTree.lean` defines an executable anchored tree directly on `Expr`. Its
+continuation uses syntax occurrences and action phases, not NFA addresses.
+At each input position a branch can visit an action once. A successful read
+restores the full set of available actions; sibling branches start with the
+same available actions. Successful leaves keep the ordered capture writes.
+
+A required loop enters its body before considering the exit. An optional loop
+with a `mustConsume` body starts at the same choice used on later iterations.
+Other optional loops have a separate initial choice. In all three cases,
+repetition reuses the same body occurrence.
+
+`ExprTreeTest.lean` compares the first result and ordered successful leaves
+after projecting writes into raw capture slots. This is differential testing,
+not a compiler-correctness theorem.
+
 ## Build and test
 
 ```sh
