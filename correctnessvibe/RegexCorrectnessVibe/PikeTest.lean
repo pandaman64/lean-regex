@@ -75,6 +75,12 @@ private def expectUnanchored (pattern hay : String) (expected : Observation)
   unless (vm.map (fun (_, h) => h.map fun (k, q) => (k, q.offset.byteIdx))) ==
       history.map (fun h => h.map fun (k, q) => (k, q.offset.byteIdx)) do
     throw (IO.userError "unanchored endpoint driver changed the production history")
+  let backtracker := Regex.Backtracker.captureNext (Regex.HistoryStrategy hay) nfa wf p
+  let project := fun (slots : Slots hay) => (List.range (nfa.maxTag + 1)).map fun i =>
+    (slots i).map (fun (q : hay.Pos) => q.offset.byteIdx)
+  unless backtracker.map (fun h => project (historySlots h)) ==
+      spec.map (fun (_, _, slots) => project slots) do
+    throw (IO.userError s!"bounded backtracker disagrees with ordered DFS: {pattern} on {repr hay}")
 
 #eval show IO Unit from do
   -- The later b succeeds first, but the earlier start is still viable.
@@ -93,17 +99,17 @@ private def expectPublicCapture (pattern hay : String)
     (expected : Option (List (Option (Nat × Nat)))) : IO Unit := do
   let .ok re := Regex.parse pattern
     | throw (IO.userError s!"failed to parse public capture regression {pattern}")
-  let re := { re with useBacktracker := false }
   let spec := firstAtOrAfter re.nfa.nodes re.nfa.start hay.startPos
-  let groups := re.capture hay
   let projected : Option (Regex.CapturedGroups hay) := spec.map fun (_, _, slots) =>
     ⟨(Regex.Strategy.slotsBuffer (re.maxTag + 1) slots).toArray⟩
-  let spans := groups.map fun g => g.toArray.toList.map fun opt =>
-    opt.map fun slice => (slice.startInclusive.offset.byteIdx, slice.endExclusive.offset.byteIdx)
   let offsets := fun (r : Option (Regex.CapturedGroups hay)) =>
     r.map fun g => g.buffer.map (fun p => p.offset.byteIdx)
-  unless offsets groups == offsets projected && spans == expected do
-    throw (IO.userError s!"public capture {pattern} on {repr hay}: expected {repr expected}; got {repr spans}")
+  for useBacktracker in [false, true] do
+    let groups := { re with useBacktracker }.capture hay
+    let spans := groups.map fun g => g.toArray.toList.map fun opt =>
+      opt.map fun slice => (slice.startInclusive.offset.byteIdx, slice.endExclusive.offset.byteIdx)
+    unless offsets groups == offsets projected && spans == expected do
+      throw (IO.userError s!"public capture {pattern} on {repr hay} (backtracker={useBacktracker}): expected {repr expected}; got {repr spans}")
 
 #eval show IO Unit from do
   expectPublicCapture "(b)" "猫éb" (some [some (5, 6), some (5, 6)])
@@ -149,11 +155,13 @@ private def starts (s : String) : List s.Pos := go s.startPos where
             for p in starts hay do
               let spec := firstAt nfa.nodes nfa.start p
               let vm := anchoredVM e p
+              let bt := Regex.NFA.Semantics.BoundedBacktracker.captureAnchoredSlots nfa
+                Regex.NFA.compile_wf p
               let project := fun (result : Option (hay.Pos × Slots hay)) =>
                 result.map fun (q, slots) => (q.offset.byteIdx, (List.range (nfa.maxTag + 1)).map fun i =>
                   (slots i).map (fun x : hay.Pos => x.offset.byteIdx))
-              unless project spec == project vm do
-                throw (IO.userError s!"{pattern} on {repr hay} at {p.offset.byteIdx}: spec {repr (project spec)}; VM {repr (project vm)}")
+              unless project spec == project vm && project spec == project bt do
+                throw (IO.userError s!"{pattern} on {repr hay} at {p.offset.byteIdx}: spec {repr (project spec)}; VM {repr (project vm)}; backtracker {repr (project bt)}")
               count := count + 1
   IO.println s!"{count} anchored observations agree (all slots of the production NFA)"
 
@@ -199,6 +207,14 @@ private def anchoredEndpoint (e : Regex.Data.Expr) {s : String} (p : s.Pos) : Op
 /-- info: 'Regex.IsSearchRegex.capture_eq_firstAtOrAfter' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms Regex.IsSearchRegex.capture_eq_firstAtOrAfter
+
+/-- info: 'Regex.Backtracker.captureNextBuf_eq_firstAtOrAfter' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Regex.Backtracker.captureNextBuf_eq_firstAtOrAfter
+
+/-- info: 'Regex.NFA.Semantics.BoundedBacktracker.captureNextEndpoint_eq_firstAtOrAfter' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Regex.NFA.Semantics.BoundedBacktracker.captureNextEndpoint_eq_firstAtOrAfter
 
 /-- info: 'Regex.IsSearchRegex.get_zero_of_firstAtOrAfter' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
