@@ -148,6 +148,40 @@ private def expectUnanchored (pattern hay : String) (expected : Observation)
   expectUnanchored "(b)" "éb" (some (3, [some (2, 3), some (2, 3)]))
   expectUnanchored "(b)" "é" none
 
+private def expectPublicCapture (pattern hay : String)
+    (expected : Option (List (Option (Nat × Nat)))) : IO Unit := do
+  let .ok re := Regex.parse pattern
+    | throw (IO.userError s!"failed to parse public capture regression {pattern}")
+  let re := { re with useBacktracker := false }
+  let spec := Expr.Ordered.firstAtOrAfter (Expr.Ordered.fromNFA re.nfa).code re.nfa.start hay.startPos
+  let groups := re.capture hay
+  let projected : Option (Regex.CapturedGroups hay) := spec.map fun (_, _, slots) =>
+    ⟨(Expr.Ordered.slotsBuffer (re.maxTag + 1) slots).toArray⟩
+  let spans := groups.map fun g => g.toArray.toList.map fun opt =>
+    opt.map fun slice => (slice.startInclusive.offset.byteIdx, slice.endExclusive.offset.byteIdx)
+  let offsets := fun (r : Option (Regex.CapturedGroups hay)) =>
+    r.map fun g => g.buffer.map (fun p => p.offset.byteIdx)
+  unless offsets groups == offsets projected && spans == expected do
+    throw (IO.userError s!"public capture {pattern} on {repr hay}: expected {repr expected}; got {repr spans}")
+
+#eval show IO Unit from do
+  expectPublicCapture "(b)" "猫éb" (some [some (5, 6), some (5, 6)])
+  expectPublicCapture "(ab*c)|(b)" "abbc" (some [some (0, 4), some (0, 4), none])
+  expectPublicCapture "(ab*c)|(b)" "abbx" (some [some (1, 2), none, some (1, 2)])
+  expectPublicCapture "($)|(b)" "猫" (some [some (3, 3), some (3, 3), none])
+  expectPublicCapture "(b)" "猫" none
+
+-- The scan begins inside the haystack, but a word boundary still sees its left context.
+#eval show IO Unit from do
+  let hay := "éxa a"
+  let some p := hay.pos? ⟨3⟩ | throw (IO.userError "invalid test start")
+  let re := re! "\\b(a)"
+  let result := Expr.Ordered.firstAtOrAfter (Expr.Ordered.fromNFA re.nfa).code re.nfa.start p
+  let vm := Regex.VM.captureNextBuf re.nfa re.wf (re.maxTag + 1) p
+  let projected := result.map fun (_, _, slots) => Expr.Ordered.slotsBuffer (re.maxTag + 1) slots
+  unless decide (vm = projected) && result.map (fun (a, _, _) => a.offset.byteIdx) == some 5 do
+    throw (IO.userError "unanchored search lost the original left context")
+
 private def starts (s : String) : List s.Pos := go s.startPos where
   go (p : s.Pos) : List s.Pos :=
     p :: if h : p = s.endPos then [] else go (p.next h)
@@ -285,6 +319,8 @@ private def anchoredEndpoint (e : Regex.Data.Expr) {s : String} (p : s.Pos) : Op
 #print axioms Regex.Data.Expr.Ordered.firstAtOrAfter_some_iff
 #print axioms Regex.Data.Expr.Ordered.captureNextWithEnd_eq_firstAtOrAfter
 #print axioms Regex.Data.Expr.Ordered.captureNext_eq_firstAtOrAfter_slots
+#print axioms Regex.IsSearchRegex.capture_eq_firstAtOrAfter
+#print axioms Regex.IsSearchRegex.get_zero_of_firstAtOrAfter
 #print axioms Regex.Data.Expr.Ordered.captureAnchoredWithEnd_eq_explore
 #print axioms Regex.Data.Expr.Ordered.fixed_captureAnchoredWithEnd_eq_first
 #print axioms Regex.Data.Expr.Fixed.observeVMWithEnd_eq_observe
