@@ -7,9 +7,13 @@ open Regex.Data
 open Regex.NFA.Semantics.Backtracking
 
 -- The two split instructions have distinct keys; they enter the same body.
-example : (Expr.Ordered.layout 1 0 [] (.loop false true .epsilon)).toList =
-    [(⟨[], .backedge⟩, .split 2 0), (⟨[false], .entry⟩, .epsilon 1),
-      (⟨[], .entry⟩, .split 2 0)] := by decide
+example :
+    let e := Expr.loop false true .epsilon
+    let labels := Expr.Ordered.compiledLabels e
+    let nodes := (Regex.NFA.compile e).nodes
+    labels.size = nodes.size ∧ labels.toList.zip nodes.toList =
+      [(⟨[], .accept⟩, .done), (⟨[], .backedge⟩, .split 2 0),
+        (⟨[false], .entry⟩, .epsilon 1), (⟨[], .entry⟩, .split 2 0)] := by decide
 
 /-- info: 'Regex.Data.Expr.Ordered.tree_compile_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
