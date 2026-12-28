@@ -42,7 +42,12 @@ on the earliest start, endpoint, and every capture slot.
 
 `Expr.Ordered.captures_of_mem_leaves` gives an `Expr.Captures` derivation for
 each successful leaf, with the same ordered capture writes.
-`Regex.IsSearchRegex.tree_firstAtOrAfter_eq_of_findStart` uses this witness
+`Expr.Ordered.materialized_captures_of_mem_leaves` gives the corresponding
+group pairs when nested groups have disjoint tags.
+`Expr.Ordered.exists_leaf_iff_captures` proves equivalence of reachable
+endpoints after forgetting captures. Its reverse direction uses a shortest
+execution to show that revisit checks do not remove any reachable endpoint.
+`Regex.IsSearchRegex.tree_firstAtOrAfter_eq_of_findStart` uses capture soundness
 to show that the prefilter preserves the complete unanchored tree result
 without using `NFA.Path`.
 

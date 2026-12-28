@@ -1,7 +1,7 @@
 import Regex
 import Regex.Syntax.Parser
 import RegexCorrectnessVibe.Backtracking.Search
-import RegexCorrectnessVibe.ExprTree.Search
+import RegexCorrectnessVibe.ExprTree
 
 open Regex.Data
 open Regex.NFA.Semantics.Backtracking
@@ -14,6 +14,14 @@ example : (Expr.Ordered.layout 1 0 [] (.loop false true .epsilon)).toList =
 /-- info: 'Regex.Data.Expr.Ordered.tree_compile_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms Regex.Data.Expr.Ordered.tree_compile_eq
+
+/-- info: 'Regex.Data.Expr.Ordered.exists_leaf_iff_captures' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Regex.Data.Expr.Ordered.exists_leaf_iff_captures
+
+/-- info: 'Regex.IsSearchRegex.tree_firstAtOrAfter_eq_of_findStart' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Regex.IsSearchRegex.tree_firstAtOrAfter_eq_of_findStart
 
 private def exprLeaves (e : Expr) (s : String) : List (Nat × List (Nat × Nat)) :=
   (Expr.Ordered.tree e s.startPos).leaves.map fun (q, writes) =>
