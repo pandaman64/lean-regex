@@ -1,6 +1,6 @@
 module
 
-import all RegexCorrectnessVibe.ExprTree
+import all RegexCorrectnessVibe.ExprTree.Basic
 import RegexCorrectnessVibe.Backtracking.Fuel
 
 open String (Pos)

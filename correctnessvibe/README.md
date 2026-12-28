@@ -40,6 +40,12 @@ corollaries; `ExprTreeTest.lean` also compares both by execution.
 search. Both sides try valid starts in input order, including EOF, and agree
 on the earliest start, endpoint, and every capture slot.
 
+`Expr.Ordered.captures_of_mem_leaves` gives an `Expr.Captures` derivation for
+each successful leaf, with the same ordered capture writes.
+`Regex.IsSearchRegex.tree_firstAtOrAfter_eq_of_findStart` uses this witness
+to show that the prefilter preserves the complete unanchored tree result
+without using `NFA.Path`.
+
 ## Build and test
 
 ```sh

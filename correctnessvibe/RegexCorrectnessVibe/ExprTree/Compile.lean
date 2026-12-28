@@ -1,7 +1,7 @@
 module
 
-public import RegexCorrectnessVibe.ExprTree
-import all RegexCorrectnessVibe.ExprTree
+public import RegexCorrectnessVibe.ExprTree.Basic
+import all RegexCorrectnessVibe.ExprTree.Basic
 public import Regex.NFA.Compile.Lemmas
 import all Regex.NFA.Compile.Basic
 

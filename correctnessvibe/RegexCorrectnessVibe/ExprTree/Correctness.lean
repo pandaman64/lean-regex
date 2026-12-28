@@ -2,7 +2,7 @@ module
 
 public import RegexCorrectnessVibe.ExprTree.Compile
 public import RegexCorrectnessVibe.Backtracking.Search
-import all RegexCorrectnessVibe.ExprTree
+import all RegexCorrectnessVibe.ExprTree.Basic
 import all RegexCorrectnessVibe.ExprTree.Compile
 import all RegexCorrectnessVibe.ExprTree.Simulation
 
