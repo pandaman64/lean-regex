@@ -130,6 +130,8 @@ private def starts (s : String) : List s.Pos := go s.startPos where
 
 -- Bounded differential coverage across alternation orders, two levels of
 -- greedy/lazy quantification, continuation failure, and every UTF-8 boundary.
+/-- info: 85536 anchored observations agree (all slots of the production NFA) -/
+#guard_msgs in
 #eval show IO Unit from do
   let atoms := ["", "a", "b", "é", "^", "$", "()", "(a?)", "(a*?)", "(|a)", "(a|)"]
   let bodies := atoms ++ (atoms.flatMap fun l => atoms.map fun r => s!"({l}|{r})")
@@ -174,13 +176,42 @@ private def anchoredEndpoint (e : Regex.Data.Expr) {s : String} (p : s.Pos) : Op
 -- Replace the earlier empty match if the higher-priority path succeeds.
 #guard anchoredEndpoint (.loop false true (.char 'é')) "éx".startPos == some 2
 
+/-- info: 'Regex.VM.captureNextWithEnd_erase' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
 #print axioms Regex.VM.captureNextWithEnd_erase
+
+/-- info: 'Regex.NFA.Semantics.Backtracking.firstAtOrAfter_some_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
 #print axioms Regex.NFA.Semantics.Backtracking.firstAtOrAfter_some_iff
+
+/-- info: 'Regex.VM.captureNextWithEnd_eq_firstAtOrAfter' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
 #print axioms Regex.VM.captureNextWithEnd_eq_firstAtOrAfter
+
+/-- info: 'Regex.VM.captureNext_eq_firstAtOrAfter_slots' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
 #print axioms Regex.VM.captureNext_eq_firstAtOrAfter_slots
+
+/-- info: 'Regex.IsSearchRegex.capture_eq_firstAtOrAfter' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
 #print axioms Regex.IsSearchRegex.capture_eq_firstAtOrAfter
+
+/-- info: 'Regex.IsSearchRegex.get_zero_of_firstAtOrAfter' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
 #print axioms Regex.IsSearchRegex.get_zero_of_firstAtOrAfter
+
+/-- info: 'Regex.VM.captureAnchoredWithEnd_eq_explore' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
 #print axioms Regex.VM.captureAnchoredWithEnd_eq_explore
+
+/-- info: 'Regex.VM.ClosureBatch.preserves_resume' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
 #print axioms Regex.VM.ClosureBatch.preserves_resume
+
+/-- info: 'Regex.VM.ClosureBatch.preserves_first' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
 #print axioms Regex.VM.ClosureBatch.preserves_first
+
+/-- info: 'Regex.VM.firstThread_drop_later' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
 #print axioms Regex.VM.firstThread_drop_later
