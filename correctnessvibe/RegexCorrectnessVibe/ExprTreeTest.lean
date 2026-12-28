@@ -1,10 +1,15 @@
 import Regex
 import Regex.Syntax.Parser
 import RegexCorrectnessVibe.Backtracking.Search
-import RegexCorrectnessVibe.ExprTree
+import RegexCorrectnessVibe.ExprTree.Compile
 
 open Regex.Data
 open Regex.NFA.Semantics.Backtracking
+
+-- The two split instructions have distinct keys; they enter the same body.
+example : (Expr.Ordered.layout 1 0 [] (.loop false true .epsilon)).toList =
+    [(⟨[], .backedge⟩, .split 2 0), (⟨[false], .entry⟩, .epsilon 1),
+      (⟨[], .entry⟩, .split 2 0)] := by decide
 
 private def exprLeaves (e : Expr) (s : String) : List (Nat × List (Nat × Nat)) :=
   (Expr.Ordered.tree e s.startPos).leaves.map fun (q, writes) =>
