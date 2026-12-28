@@ -81,10 +81,9 @@ def pushRegex (nfa : NFA) (next : Nat) : Expr → NFA
   | .concat e₁ e₂ =>
     let nfa₂ := nfa.pushRegex next e₂
     nfa₂.pushRegex nfa₂.start e₁
-  | .star greedy e =>
-    -- We compile e* as (?:e+)? to avoid edge cases when e can match an empty string.
-    -- The behavior is consistent with rust-lang/regex, go/regexp, and RE2.
-    -- See https://github.com/rust-lang/regex/issues/779.
+  | .loop required greedy e =>
+    -- If the body may match empty, compile e* as (?:e+)? so the initial
+    -- branch is distinct from the loop branch (rust-lang/regex#779).
     let patchAt := nfa.size
     -- We need to generate a placeholder node first. We use `fail` for it because
     -- 1. We want to make sure `done` does not appear except at the first node.
@@ -92,7 +91,11 @@ def pushRegex (nfa : NFA) (next : Nat) : Expr → NFA
     let placeholder := nfa.pushNode .fail
     let compiled := placeholder.pushRegex patchAt e
     let split := if greedy then .split compiled.start next else .split next compiled.start
-    let quest := compiled.pushNode split
+    -- Keep the entry last. `+` enters the body directly; `*` with a
+    -- consuming body jumps to the sole split, as in rust/regex. Duplicating
+    -- that split can change priority when this loop is inside another one.
+    let quest := compiled.pushNode (if required then .epsilon compiled.start
+      else if e.mustConsume then .epsilon patchAt else split)
 
     -- While we know that `pushRegex` increase the size and hence this `setIfInBounds` is always
     -- in bounds, we don't use that information to eliminate the bounds check. This is because

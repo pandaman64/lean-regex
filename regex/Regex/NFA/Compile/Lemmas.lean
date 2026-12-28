@@ -11,8 +11,8 @@ namespace Regex.NFA
 theorem pushRegex_size_lt {nfa : NFA} {next e} :
   nfa.size < (nfa.pushRegex next e).size := by
   fun_induction pushRegex
-  -- star
-  case case9 nfa next greedy e patchAt placeholder compiled split quest patched ih =>
+  -- loop
+  case case9 nfa next required greedy e patchAt placeholder compiled split quest patched ih =>
     calc nfa.size
       _ < placeholder.size := by grind
       _ < compiled.size := ih
@@ -24,12 +24,12 @@ theorem pushRegex_size_lt {nfa : NFA} {next e} :
 theorem pushRegex_wf {nfa : NFA} {next e} (wf : nfa.WellFormed) (next_lt : next < nfa.size) :
   (nfa.pushRegex next e).WellFormed := by
   fun_induction pushRegex
-  -- star
-  case case9 nfa next greedy e patchAt placeholder compiled split quest patched ih =>
+  -- loop
+  case case9 nfa next required greedy e patchAt placeholder compiled split quest patched ih =>
     have lt₁ : compiled.start < quest.size := by grind
     have lt₂ : next < quest.size := by grind
     have wfCompiled : compiled.WellFormed := ih (pushNode_wf wf (by grind)) (by grind)
-    have wfQuest : quest.WellFormed := pushNode_wf wfCompiled (by grind)
+    have wfQuest : quest.WellFormed := pushNode_wf wfCompiled (by cases required <;> by_cases hc : e.mustConsume <;> grind)
     refine WellFormed.iff.mpr ⟨by grind [wfQuest.size_lt], ?_⟩
     intro i h
     if eq : i = patchAt then
@@ -47,9 +47,9 @@ set_option backward.isDefEq.respectTransparency false in
 theorem pushRegex_get_lt {nfa next e} (i : Nat) (h : i < nfa.size) :
   (pushRegex nfa next e)[i]'(Nat.lt_trans h pushRegex_size_lt) = nfa[i] := by
   fun_induction pushRegex nfa next e
-  -- star
-  case case9 nfa next greedy e patchAt placeholder compiled split quest patched ih =>
-    have eq : pushRegex nfa next (.star greedy e) = patched := rfl
+  -- loop
+  case case9 nfa next required greedy e patchAt placeholder compiled split quest patched ih =>
+    have eq : pushRegex nfa next (.loop required greedy e) = patched := rfl
     simp only [eq]
     conv =>
       lhs

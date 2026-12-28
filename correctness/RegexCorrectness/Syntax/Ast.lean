@@ -52,10 +52,18 @@ theorem repeatConcat_tags (e : Expr) (n : Nat) : (repeatConcat e n).tags = e.tag
   . simpa using repeatConcat_go_tags_subset e e (n - 1)
   . exact subset_repeatConcat_go_tags e e (n - 1) (by simp)
 
+private theorem repeatUpTo_tags (e : Expr) (greedy : Bool) (n : Nat) :
+    (repeatUpTo e greedy n).tags ⊆ e.tags := by
+  induction n with
+  | zero => simp [repeatUpTo, Expr.tags]
+  | succ n ih =>
+    cases greedy <;> cases n <;>
+      simp_all [repeatUpTo, Expr.tags]
+
 theorem applyRepetitions_tags (min : Nat) (max : Option Nat) (greedy : Bool) (e : Expr) :
   (applyRepetitions min max greedy e).tags ⊆ e.tags := by
-  simp only [applyRepetitions]
-  grind [Expr.tags, repeatConcat_tags]
+  fun_cases applyRepetitions min max greedy e <;>
+    grind [Expr.tags, repeatConcat_tags, repeatUpTo_tags]
 
 -- `Finset.ico index index'` corresponds to a half-open interval [index, index').
 theorem toRegexAux_tags {index index' : ToRegexState} {ast : Ast} {e : Expr}
@@ -136,9 +144,16 @@ theorem repeatConcat_go_disjoint (e : Expr) (accum : Expr) (n : Nat) (h : e.Disj
 theorem repeatConcat_disjoint (e : Expr) (n : Nat) (h : e.Disjoint) : (repeatConcat e n).Disjoint :=
   repeatConcat_go_disjoint e e (n - 1) h h
 
+private theorem repeatUpTo_disjoint (e : Expr) (greedy : Bool) (n : Nat) (h : e.Disjoint) :
+    (repeatUpTo e greedy n).Disjoint := by
+  induction n with
+  | zero => simp [repeatUpTo, Expr.Disjoint]
+  | succ n ih => cases greedy <;> cases n <;> simp_all [repeatUpTo, Expr.Disjoint]
+
 theorem applyRepetitions_disjoint (min : Nat) (max : Option Nat) (greedy : Bool) (e : Expr) (h : e.Disjoint) :
   (applyRepetitions min max greedy e).Disjoint := by
-  fun_cases applyRepetitions min max greedy e <;> grind [Expr.Disjoint, repeatConcat_disjoint]
+  fun_cases applyRepetitions min max greedy e <;>
+    grind [Expr.Disjoint, repeatConcat_disjoint, repeatUpTo_disjoint]
 
 theorem toRegexAux_disjoint (state : ToRegexState) (ast : Ast) : Expr.Disjoint (ast.toRegexAux state).2 := by
   fun_induction ast.toRegexAux state

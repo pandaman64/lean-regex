@@ -437,26 +437,27 @@ theorem get (i : Nat) (h : i < nfa'.size) :
 end Concat
 
 class Star extends ProofData where
+  required : Bool
   greedy : Bool
   e' : Expr
-  expr_eq : e = .star greedy e'
+  expr_eq : e = .loop required greedy e'
 
-attribute [grind] Star.greedy Star.e'
+attribute [grind] Star.required Star.greedy Star.e'
 
 namespace Star
 
 @[implicit_reducible, grind =]
-def intro {nfa next greedy e' result} (_ : NFA.pushRegex nfa next (.star greedy e') = result) : Star :=
-  { nfa, next, e := .star greedy e', greedy, e', expr_eq := rfl }
+def intro {nfa next required greedy e' result} (_ : NFA.pushRegex nfa next (.loop required greedy e') = result) : Star :=
+  { nfa, next, e := .loop required greedy e', required, greedy, e', expr_eq := rfl }
 
 @[implicit_reducible, grind =]
-def intro' (nfa : NFA) (next : Nat) (greedy : Bool) (e': Expr) : Star :=
-  { nfa, next, e := .star greedy e', greedy, e', expr_eq := rfl }
+def intro' (nfa : NFA) (next : Nat) (required greedy : Bool) (e': Expr) : Star :=
+  { nfa, next, e := .loop required greedy e', required, greedy, e', expr_eq := rfl }
 
 variable [Star]
 
 @[grind =]
-theorem eq' : nfa' = nfa.pushRegex next (.star greedy e') := by
+theorem eq' : nfa' = nfa.pushRegex next (.loop required greedy e') := by
   simp [nfa', expr_eq]
 
 @[grind =]
@@ -469,7 +470,11 @@ def nfaExpr : NFA := nfaPlaceholder.pushRegex nfa.size e'
 def split : Node := if greedy then .split nfaExpr.start next else .split next nfaExpr.start
 
 @[grind =]
-def quest : NFA := nfaExpr.pushNode split
+def entry : Node := if required then .epsilon nfaExpr.start
+  else if e'.mustConsume then .epsilon nfa.size else split
+
+@[grind =]
+def quest : NFA := nfaExpr.pushNode entry
 
 @[grind =]
 def patched : NFA := ⟨quest.nodes.setIfInBounds nfa.size split⟩
@@ -503,7 +508,8 @@ theorem wfExpr (wf : nfa.WellFormed) : nfaExpr.WellFormed := by
   grind
 
 theorem wfQuest (wf : nfa.WellFormed) (next_lt : next < nfa.size) : quest.WellFormed := by
-  grind
+  have h : required = true ∨ required = false := by cases required <;> simp
+  rcases h with h | h <;> by_cases hc : e'.mustConsume <;> grind
 
 theorem wfPatched (wf : nfa.WellFormed) (next_lt : next < nfa.size) : patched.WellFormed :=
   eq_patched ▸ pushRegex_wf wf next_lt
@@ -520,7 +526,7 @@ theorem get (i : Nat) (h : i < nfa'.size) :
     if _ : i < nfa.size then nfa[i]
     else if i = nfa.size then split
     else if _ : i < nfaExpr.size then nfaExpr[i]
-    else split := by
+    else entry := by
   if h' : i < nfa.size then
     grind
   else if h' : i = nfa.size then
@@ -534,7 +540,7 @@ theorem get (i : Nat) (h : i < nfa'.size) :
     grind
 
 @[grind =]
-theorem get_start : nfa'[nfa'.start]'(by grind) = split := by
+theorem get_start : nfa'[nfa'.start]'(by grind) = entry := by
   simp only [get]
   grind
 

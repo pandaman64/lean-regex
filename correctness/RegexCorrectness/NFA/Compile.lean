@@ -110,7 +110,7 @@ theorem eq_or_ge_of_step_pushRegex {nfa next e result} {i j : Nat} (eq : pushReg
       cases this with
       | inl eq => exact .inr (eq ▸ ge_pushRegex_start rfl)
       | inr le => exact .inr (Nat.le_trans (Nat.le_of_lt pd.nfa₂_property) le)
-  | star greedy e ih =>
+  | loop required greedy e ih =>
     let pd := Star.intro eq
     simp [pd.eq_result eq] at step h₂
 
@@ -137,7 +137,18 @@ theorem eq_or_ge_of_step_pushRegex {nfa next e result} {i j : Nat} (eq : pushReg
       cases ih rfl (by grind) h₁' (get ▸ step) with
       | inl eq => exact .inr (Nat.le_of_eq eq.symm)
       | inr le => exact .inr (Nat.le_trans (Nat.le_of_lt pd.nfaPlaceholder_property) le)
-    next => exact of_get_eq_split get
+    next =>
+      by_cases hr : pd.required = true
+      · have entry := get.trans (show pd.entry = .epsilon pd.nfaExpr.start by simp [Star.entry, hr])
+        have st := step
+        simp [entry, Node.charStep, Node.εStep] at st
+        exact .inr (st ▸ Nat.le_trans (Nat.le_of_lt pd.nfaPlaceholder_property) (ge_pushRegex_start rfl))
+      · by_cases hc : pd.e'.mustConsume
+        · have entry := get.trans (show pd.entry = .epsilon pd.nfa.size by simp [Star.entry, hr, hc])
+          have st := step
+          simp [entry, Node.charStep, Node.εStep] at st
+          exact .inr (st ▸ Nat.le_refl _)
+        · exact of_get_eq_split (get.trans (by simp [Star.entry, hr, hc]))
 
 theorem mem_save_of_mem_tags_pushRegex {nfa : NFA} {next e tag} (h : tag ∈ e.tags) :
   ∃ (i : Fin (nfa.pushRegex next e).size) (offset : Nat), (nfa.pushRegex next e)[i] = .save (2 * tag + 1) offset := by
@@ -172,11 +183,11 @@ theorem mem_save_of_mem_tags_pushRegex {nfa : NFA} {next e tag} (h : tag ∈ e.t
     | inr h =>
       obtain ⟨i, offset, eq⟩ := ih₂ h
       exact ⟨⟨i, by grind⟩, offset, by grind⟩
-  next nfa next greedy e patchAt placeholder compiled split quest patched ih =>
+  next nfa next required greedy e patchAt placeholder compiled split quest patched ih =>
     simp only [Expr.tags] at h
     obtain ⟨i, offset, eq⟩ := ih h
 
-    let pd := Compile.ProofData.Star.intro' nfa next greedy e
+    let pd := Compile.ProofData.Star.intro' nfa next required greedy e
     show ∃ (i : Fin pd.nfa'.size) (offset : Nat), pd.nfa'[i] = .save (2 * tag + 1) offset
     have lt' : i < pd.nfa'.size := Nat.lt_trans i.isLt (show pd.nfaExpr.size < pd.nfa'.size by grind)
     have eq' : pd.nfa'[i] = compiled[i] := by
@@ -214,8 +225,8 @@ theorem ne_done_of_pushRegex_ge {nfa next e} (i : Nat)
   (h₁ : nfa.size ≤ i) (h₂ : i < (pushRegex nfa next e).size) :
   (pushRegex nfa next e)[i] ≠ .done := by
   fun_induction pushRegex nfa next e
-  case case9 nfa next greedy e patchAt placeholder compiled split quest patched ih =>
-    let pd := Compile.ProofData.Star.intro' nfa next greedy e
+  case case9 nfa next required greedy e patchAt placeholder compiled split quest patched ih =>
+    let pd := Compile.ProofData.Star.intro' nfa next required greedy e
     show pd.nfa'[i] ≠ .done
     let get := pd.get i h₂
     split_ifs at get
@@ -227,7 +238,7 @@ theorem ne_done_of_pushRegex_ge {nfa next e} (i : Nat)
       rw [pushNode_size]
       show pd.nfa.size + 1 ≤ i
       grind
-    next => grind only [= Compile.ProofData.Star.split]
+    next => grind only [= Compile.ProofData.Star.entry, = Compile.ProofData.Star.split]
   all_goals grind
 
 @[grind =]
