@@ -15,7 +15,7 @@ The driver theorems require `NFA.WellFormed`. The public theorem requires `Regex
 ## Build and test
 
 ```sh
-cd RegexCorrectnessVibe
+cd correctnessvibe
 lake exe cache get Mathlib.Data.DFinsupp.Defs Mathlib.Tactic
 lake build --wfail
 ```

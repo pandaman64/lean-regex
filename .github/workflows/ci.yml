@@ -39,6 +39,11 @@ jobs:
           with:
             build-args: '--wfail'
             lake-package-directory: correctness
+        - name: Check RegexCorrectnessVibe
+          working-directory: correctnessvibe
+          run: |
+            lake exe cache get Mathlib.Data.DFinsupp.Defs Mathlib.Tactic
+            lake build --wfail
         - name: Build RegexVibe
           uses: leanprover/lean-action@v1
           with:
