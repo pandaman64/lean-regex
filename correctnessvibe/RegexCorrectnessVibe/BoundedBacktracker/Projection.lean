@@ -4,48 +4,27 @@ import all Regex.Backtracker.Basic
 import all Regex.Data.BitMatrix
 import all Regex.Data.BVPos
 import all RegexCorrectness.Backtracker.Basic
+import RegexCorrectness.Data.BVPos
+import RegexCorrectnessVibe.BoundedBacktracker.Reference
 public import Regex.Backtracker.Basic
 public import RegexCorrectnessVibe.Backtracking.Slots
 public import RegexCorrectnessVibe.BoundedBacktracker.Priority
 
 open Regex.Data (BitMatrix BVPos)
 open Regex.Backtracker
-open Regex.NFA.Semantics.Backtracking (Slots historySlots historySlots_snoc)
+open Regex.NFA.Semantics.Backtracking (historySlots historySlots_snoc)
 open String (Pos)
 
 namespace Regex.Backtracker
 
-@[expose] public section
-
-abbrev Thread (nfa : NFA) (s : String) := Fin nfa.size × Pos s × Slots s
-
-/-- Ordered successors before the visited check, expressed using ordinary string positions. -/
-def childrenOf {s : String} {nfa : NFA} (p : Pos s) (slots : Slots s) :
-    (node : NFA.Node) → node.inBounds nfa.size → List (Thread nfa s)
-  | .done, _ | .fail, _ => []
-  | .epsilon k, hk => [(⟨k, hk⟩, p, slots)]
-  | .split k l, hk => [(⟨k, hk.1⟩, p, slots), (⟨l, hk.2⟩, p, slots)]
-  | .save i k, hk => [(⟨k, hk⟩, p, fun j => if j = i then some p else slots j)]
-  | .anchor a k, hk => if a.test p then [(⟨k, hk⟩, p, slots)] else []
-  | .char c k, hk =>
-    if h : p ≠ s.endPos then
-      if p.get h = c then [(⟨k, hk⟩, p.next h, slots)] else []
-    else []
-  | .sparse cs k, hk =>
-    if h : p ≠ s.endPos then
-      if p.get h ∈ cs then [(⟨k, hk⟩, p.next h, slots)] else []
-    else []
-
-def children {s : String} {nfa : NFA} (wf : nfa.WellFormed) (t : Thread nfa s) :
-    List (Thread nfa s) :=
-  childrenOf t.2.1 t.2.2 nfa[t.1] (wf.inBounds t.1 t.1.isLt)
-
-end
-
-/-- Erase the position bound and replay the production history into slots. -/
+/-- Forget the control and position bounds and replay the production history into slots. -/
 def projectEntry {s : String} {nfa : NFA} {startPos : Pos s}
-    (e : StackEntry (HistoryStrategy s) nfa startPos) : Thread nfa s :=
-  (e.state, e.pos.current, historySlots e.update)
+    (e : StackEntry (HistoryStrategy s) nfa startPos) : Reference.Config s :=
+  ((e.state.val, e.pos.current), historySlots e.update)
+
+private theorem lookup_state {nfa : NFA} (state : Fin nfa.size) :
+    nfa.nodes[state.val]? = some nfa[state] :=
+  getElem?_pos nfa.nodes state.val state.isLt
 
 /-- `pushNext` prepends exactly the ordered abstract children and leaves the tail alone. -/
 theorem project_pushNext {s : String} {nfa : NFA} (wf : nfa.WellFormed) {startPos : Pos s}
@@ -53,10 +32,13 @@ theorem project_pushNext {s : String} {nfa : NFA} (wf : nfa.WellFormed) {startPo
     (update : (HistoryStrategy s).Update) (state : Fin nfa.size) (pos : BVPos startPos) :
     (captureNextAux.pushNext (HistoryStrategy s) nfa wf startPos stack update state pos).map
         projectEntry =
-      children wf (state, pos.current, historySlots update) ++ stack.map projectEntry := by
-  simp only [children, captureNextAux.pushNext]
-  split <;> rename_i hn <;> rw! [hn] <;>
-    simp only [childrenOf, projectEntry, List.map_cons, List.cons_append, List.nil_append]
+      Reference.children nfa.nodes ((state.val, pos.current), historySlots update) ++
+        stack.map projectEntry := by
+  simp only [captureNextAux.pushNext, Reference.children, Reference.edges,
+    lookup_state (nfa := nfa) state, Option.elim_some]
+  split <;> rename_i hn <;>
+    simp only [hn, Reference.nodeEdges, projectEntry, List.map_cons, List.map_nil, Option.elim_none,
+      Option.elim_some, List.cons_append, List.nil_append]
   case h_5 =>
     rename_i i k
     have he : historySlots ((HistoryStrategy s).write update i pos.current) = _ :=
@@ -165,20 +147,10 @@ public theorem captureNextEndpoint_erase {s : String} (σ : Strategy s) (nfa : N
       Regex.Backtracker.captureNext σ nfa wf startPos :=
   captureNextEndpoint_go_erase σ nfa wf startPos (BVPos.start startPos) (BitMatrix.zero _ _)
 
-@[expose] public section
-
-abbrev Key (nfa : NFA) (s : String) := Fin nfa.size × Pos s
-
-def threadKey {s : String} {nfa : NFA} (t : Thread nfa s) : Key nfa s := (t.1, t.2.1)
-
-def accepts {s : String} {nfa : NFA} (k : Key nfa s) : Bool := nfa[k.1].isDone
-
-end
-
 /-- A production bit denotes a visited key only at a valid position at or after the start. -/
 def projectSeen {s : String} {nfa : NFA} {startPos : Pos s}
-    (visited : BitMatrix nfa.size (startPos.remainingBytes + 1)) (k : Key nfa s) : Prop :=
-  ∃ p : BVPos startPos, p.current = k.2 ∧ visited.get k.1 p.index
+    (visited : BitMatrix nfa.size (startPos.remainingBytes + 1)) (k : Reference.Key s) : Prop :=
+  ∃ (pc : Fin nfa.size) (p : BVPos startPos), (pc.val, p.current) = k ∧ visited.get pc p.index
 
 theorem projectSeen_zero {s : String} {nfa : NFA} {startPos : Pos s} :
     projectSeen (nfa := nfa) (startPos := startPos) (BitMatrix.zero _ _) = fun _ => False := by
@@ -187,72 +159,66 @@ theorem projectSeen_zero {s : String} {nfa : NFA} {startPos : Pos s} :
 
 theorem projectSeen_here {s : String} {nfa : NFA} {startPos : Pos s}
     (visited : BitMatrix nfa.size (startPos.remainingBytes + 1)) (pc : Fin nfa.size)
-    (p : BVPos startPos) : projectSeen (nfa := nfa) visited (pc, p.current) ↔ visited.get pc p.index := by
+    (p : BVPos startPos) :
+    projectSeen (nfa := nfa) visited (pc.val, p.current) ↔ visited.get pc p.index := by
   constructor
-  · rintro ⟨q, hq, hget⟩
-    have hp : q = p := BVPos.ext hq
-    exact hp ▸ hget
-  · exact fun h => ⟨p, rfl, h⟩
-
-private theorem bvIndex_injective {s : String} {startPos : Pos s} {p q : BVPos startPos}
-    (h : p.index = q.index) : p = q := by
-  have hi := congrArg Fin.val h
-  change p.current.offset.byteIdx - startPos.offset.byteIdx =
-    q.current.offset.byteIdx - startPos.offset.byteIdx at hi
-  have hp : startPos.offset.byteIdx ≤ p.current.offset.byteIdx := p.le
-  have hq : startPos.offset.byteIdx ≤ q.current.offset.byteIdx := q.le
-  apply BVPos.ext
-  apply Pos.ext
-  apply String.Pos.Raw.ext
-  omega
+  · rintro ⟨j, q, eq, hget⟩
+    obtain ⟨hj, hq⟩ := Prod.mk.inj eq
+    rwa [Fin.ext hj, BVPos.ext hq] at hget
+  · exact fun h => ⟨pc, p, rfl, h⟩
 
 theorem projectSeen_set {s : String} {nfa : NFA} {startPos : Pos s}
     (visited : BitMatrix nfa.size (startPos.remainingBytes + 1)) (pc : Fin nfa.size)
     (p : BVPos startPos) : projectSeen (nfa := nfa) (visited.set pc p.index) =
-      fun k => k = (pc, p.current) ∨ projectSeen (nfa := nfa) visited k := by
+      fun k => k = (pc.val, p.current) ∨ projectSeen (nfa := nfa) visited k := by
   funext k
   apply propext
   constructor
-  · rintro ⟨q, hq, hget⟩
+  · rintro ⟨j, q, rfl, hget⟩
     simp only [BitMatrix.get_set, decide_eq_true_eq] at hget
-    rcases hget with ⟨hpc, hidx⟩ | hget
-    · exact .inl (Prod.ext hpc.symm (hq.symm.trans (congrArg BVPos.current (bvIndex_injective hidx)).symm))
-    · exact .inr ⟨q, hq, hget⟩
-  · rintro (rfl | ⟨q, hq, hget⟩)
-    · exact ⟨p, rfl, BitMatrix.get_set_eq ..⟩
-    · exact ⟨q, hq, BitMatrix.get_set_of_get hget⟩
+    rcases hget with ⟨rfl, hidx⟩ | hget
+    · exact .inl (by rw [BVPos.ext_index hidx])
+    · exact .inr ⟨j, q, rfl, hget⟩
+  · rintro (rfl | ⟨j, q, eq, hget⟩)
+    · exact ⟨pc, p, rfl, BitMatrix.get_set_eq ..⟩
+    · exact ⟨j, q, eq, BitMatrix.get_set_of_get hget⟩
 
-/-- The bounded production traversal is a priority worklist run on projected threads. -/
+private theorem project_accept {s : String} {nfa : NFA} (state : Fin nfa.size) (p : Pos s) :
+    Reference.accept nfa.nodes (state.val, p) = nfa[state].isDone := by
+  simp only [Reference.accept, lookup_state (nfa := nfa) state, Option.any_some]
+
+/-- The bounded production traversal is a priority batch of reference configurations. -/
 theorem captureNextAuxEndpoint_run {s : String} (nfa : NFA) (wf : nfa.WellFormed)
     (startPos : Pos s) (visited : BitMatrix nfa.size (startPos.remainingBytes + 1))
     (stack : List (StackEntry (HistoryStrategy s) nfa startPos)) :
     let result := captureNextAuxEndpoint (HistoryStrategy s) nfa wf startPos visited stack
-    Priority.Run threadKey accepts (children wf) (projectSeen (nfa := nfa) visited)
-      (stack.map projectEntry) (result.1.map projectEntry) (projectSeen (nfa := nfa) result.2) := by
+    Priority.Batch Prod.fst (Reference.accept nfa.nodes) (Reference.children nfa.nodes)
+      (projectSeen (nfa := nfa) visited) (stack.map projectEntry) (result.1.map projectEntry)
+      (projectSeen (nfa := nfa) result.2) := by
   induction visited, stack using Regex.Backtracker.captureNextAux.induct' (HistoryStrategy s) nfa wf startPos with
   | base visited =>
-    simpa [captureNextAuxEndpoint] using
-      (Priority.Run.empty (key := threadKey) (accept := accepts) (children := children wf)
-        (seen := projectSeen (nfa := nfa) visited))
+    simp only [captureNextAuxEndpoint, List.map_nil, Option.map_none]
+    exact .empty
   | visited visited update state pos tail hm ih =>
     dsimp only
     rw [captureNextAuxEndpoint]
-    simpa only [hm, dite_true, List.map_cons] using
-      (Priority.Run.skip (t := projectEntry ⟨update, state, pos⟩)
-        ((projectSeen_here (nfa := nfa) visited state pos).mpr hm) ih)
+    simp only [hm, dite_true, List.map_cons]
+    exact .skip ((projectSeen_here (nfa := nfa) visited state pos).mpr hm) ih
   | done visited update state pos tail hm hd =>
     dsimp only
     rw [captureNextAuxEndpoint]
     have hd' : nfa[state].isDone = true := by simpa using hd
     simp only [hm, Bool.false_eq_true, dite_false, List.map_cons, hd', ite_true,
       Option.map_some, projectSeen_set]
-    exact .found (fun h => hm ((projectSeen_here (nfa := nfa) visited state pos).mp h)) hd'
+    exact .found (fun h => hm ((projectSeen_here (nfa := nfa) visited state pos).mp h))
+      ((project_accept (nfa := nfa) state pos.current).trans hd')
   | next visited update state pos tail hm hd ih =>
     dsimp only at ih ⊢
     rw [project_pushNext wf, projectSeen_set] at ih
     rw [captureNextAuxEndpoint]
     have hd' : nfa[state].isDone = false := by simpa using hd
     simp only [hm, List.map_cons, hd', Bool.false_eq_true, ite_false]
-    exact .step (fun h => hm ((projectSeen_here (nfa := nfa) visited state pos).mp h)) hd' ih
+    exact .step (fun h => hm ((projectSeen_here (nfa := nfa) visited state pos).mp h))
+      ((project_accept (nfa := nfa) state pos.current).trans hd') ih
 
 end Regex.Backtracker

@@ -8,19 +8,8 @@ set_option autoImplicit true
 
 variable {K T : Type}
 
-/-- The ordering and payloads are retained in the stack, but only keys are memoized. -/
-inductive Run (key : T → K) (accept : K → Bool) (children : T → List T) :
-    (K → Prop) → List T → Option T → (K → Prop) → Prop where
-  | empty : Run key accept children seen [] none seen
-  | skip (hit : seen (key t)) (tail : Run key accept children seen ts out final) :
-      Run key accept children seen (t :: ts) out final
-  | found (fresh : ¬ seen (key t)) (yes : accept (key t) = true) :
-      Run key accept children seen (t :: ts) (some t) (fun k => k = key t ∨ seen k)
-  | step (fresh : ¬ seen (key t)) (no : accept (key t) = false)
-      (tail : Run key accept children (fun k => k = key t ∨ seen k) (children t ++ ts) out final) :
-      Run key accept children seen (t :: ts) out final
-
-/-- Recursive presentation of the same global search, exposing the active ancestors. -/
+/-- Ordered DFS with shared memoization of keys. Children run before siblings,
+and a successful child short-circuits the rest of the batch. -/
 inductive Batch (key : T → K) (accept : K → Bool) (children : T → List T) :
     (K → Prop) → List T → Option T → (K → Prop) → Prop where
   | empty : Batch key accept children seen [] none seen
@@ -57,16 +46,14 @@ theorem Batch.split {seen l r out final}
       · exact .inl ⟨w, eq, .resume fresh no head first⟩
       · exact .inr ⟨mid, .resume fresh no head first, last⟩
 
-theorem Run.toBatch {seen ts out final} (run : Run key accept children seen ts out final) :
-    Batch key accept children seen ts out final := by
-  induction run with
-  | empty => exact .empty
-  | skip hit _ ih => exact .skip hit ih
-  | found fresh yes => exact .found fresh yes
-  | step fresh no _ ih =>
-    rcases ih.split with ⟨w, rfl, first⟩ | ⟨mid, first, last⟩
-    · exact .descend fresh no first
-    · exact .resume fresh no first last
+/-- A flat worklist step pushes the children ahead of the pending siblings. -/
+theorem Batch.step {seen : K → Prop} {t ts out final}
+    (fresh : ¬ seen (key t)) (no : accept (key t) = false)
+    (tail : Batch key accept children (fun k => k = key t ∨ seen k) (children t ++ ts) out final) :
+    Batch key accept children seen (t :: ts) out final := by
+  rcases tail.split with ⟨w, rfl, first⟩ | ⟨mid, first, last⟩
+  · exact .descend fresh no first
+  · exact .resume fresh no first last
 
 theorem Batch.mono {seen ts out final} (run : Batch key accept children seen ts out final) :
     ∀ k, seen k → final k := by
@@ -248,16 +235,6 @@ theorem Batch.eq_local {seen ts out final} (run : Batch key accept children seen
     | descend _ _ inner => cases ih₁ (inv.enter _) inner
     | resume _ _ inner rest =>
       exact ih₂ ((head.covered_of_failure stable rfl (inv.enter _)).leave stable no head.pending) rest
-
-theorem Run.eq_local {seen ts out final} (run : Run key accept children seen ts out final)
-    (stable : RespectsKey key children) (inv : Covered key accept children active seen)
-    {other : Option T} (localRun : Local key accept children active ts other) : out = other :=
-  run.toBatch.eq_local stable inv localRun
-
-theorem Run.covered_of_failure {seen ts final} (run : Run key accept children seen ts none final)
-    (stable : RespectsKey key children) (inv : Covered key accept children active seen) :
-    Covered key accept children active final :=
-  run.toBatch.covered_of_failure stable rfl inv
 
 end Regex.Backtracker.Priority
 

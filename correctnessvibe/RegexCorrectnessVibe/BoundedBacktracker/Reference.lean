@@ -263,7 +263,7 @@ theorem local_result_eq_firstAt {s : String} {code : Array NFA.Node} {entry : Na
 satisfy the generic coverage invariant. -/
 theorem run_result_eq_firstAt {s : String} {code : Array NFA.Node} {entry : Nat} {p : Pos s}
     {seen final : Key s → Prop} {hit : Option (Config s)}
-    (run : Priority.Run Prod.fst (accept code) (children code) seen
+    (run : Priority.Batch Prod.fst (accept code) (children code) seen
       [((entry, p), fun _ => none)] hit final)
     (covered : Priority.Covered Prod.fst (accept code) (children code) [] seen) :
     hit.map result = firstAt code entry p := by
