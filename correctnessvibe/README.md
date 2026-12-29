@@ -17,6 +17,14 @@
 
 The driver theorems require `NFA.WellFormed`. The public theorem requires `Regex.IsSearchRegex` and covers the first match only. These proofs do not cover match iteration, equivalence to a lazy prefix, or Rust compatibility.
 
+## Ordered expression semantics
+
+`ExprTree/Basic.lean` defines the ordered tree directly on `Expr`. Alternation forks, concatenation substitutes the right tree at every successful left leaf, and groups wrap the body's ordered capture writes. A loop may finish its first iteration without consuming input. To try another iteration, it passes the syntactic location of the previous iteration's last read to its body. A successful later iteration must advance the input. The evaluator needs no program counter, stack of frames, visited set, or fuel.
+
+The compiler proof works on actual `pushRegex` fragments, not on a second machine. An empty success blocks the fragment's entry and preserves visited nodes outside the fragment. A consuming success clears the outside history and establishes a local invariant indexed by the last read. `Fragment`, `Primitive`, and `Compose` use these conditions to prove correctness for an arbitrary continuation. `Correctness` applies those lemmas to the regions allocated by the compiler.
+
+`Expr.Ordered.tree_compile_eq` preserves the entire anchored tree after replaying writes into slots, including failed branches and duplicate successes. `captures_of_mem_leaves` establishes exact write soundness against `Expr.Captures`; the converse `exists_leaf_iff_captures` forgets the writes and compares endpoints. The endpoint proof removes cycles from compiled reachability and does not use `NFA.Path`. `firstAtOrAfter_compile_eq` extends equality to unanchored search including EOF, and `tree_firstAtOrAfter_eq_of_findStart` justifies prefilter skipping.
+
 ## Build and test
 
 ```sh

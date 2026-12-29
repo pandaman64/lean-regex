@@ -15,4 +15,4 @@ name = "RegexCorrectnessVibe"
 
 [[lean_lib]]
 name = "RegexCorrectnessVibeTests"
-roots = ["RegexCorrectnessVibe.PikeTest"]
+roots = ["RegexCorrectnessVibe.PikeTest", "RegexCorrectnessVibe.ExprTreeTest"]
