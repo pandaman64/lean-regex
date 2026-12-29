@@ -16,11 +16,11 @@ def Body.loopRegion {code back f} (b : Body (s := s) code back f) (entry : Nat) 
   fun j => j = entry ∨ j = back ∨ b.region j
 
 def Body.loopMarked {code back f} (b : Body (s := s) code back f) (entry : Nat)
-    (r : Read) (seen : List Nat) : Prop := entry ∉ seen ∧ back ∈ seen ∧ b.marked r seen
+    (r : ReadPath) (seen : List Nat) : Prop := entry ∉ seen ∧ back ∈ seen ∧ b.marked r seen
 
 def loopMeaning (f : Meaning s) (req g consuming : Bool) : Meaning s := fun p m =>
   if !req && consuming && m.isSome then .fail else
-    let take := (f p m).bind fun x => if x.stop = p ∧ m.isSome then .fail else more g f x
+    let take := (f p m).bind fun x => if x.stop = p ∧ m.isSome then .fail else evalLoopTail g f x
     if req then take else choice g take (.done ⟨p, [], none⟩)
 
 theorem loop_correct {code : Array NFA.Node} {back out entry : Nat} {f : Meaning s}
@@ -50,11 +50,11 @@ theorem loop_correct {code : Array NFA.Node} {back out entry : Nat} {f : Meaning
     (x.stop = p ∧ x.last = none ∧ entry ∈ hist ∧ Outside I seen hist) ∨
     (p < x.stop ∧ x.last.isSome ∧ Fresh (fun j => ¬ body.region j) hist)
   let P : Hit s → List Nat → Prop := fun x hist => Q x hist ∧
-    ∀ z ∈ (more g f x).leaves, z ∈ (loopMeaning f req g consuming p m).leaves
+    ∀ z ∈ (evalLoopTail g f x).leaves, z ∈ (loopMeaning f req g consuming p m).leaves
   have exitBack : ∀ x hist, Valid code hist → back ∉ hist → BodyReady body x hist → P x hist →
       run code out x.stop (back :: hist) (replay slots x.writes) = K x := by
     intro x hist vh un rd hP
-    apply cont x (hP.2 x (by rw [more]; exact mem_fork_right g (by simp [Tree.leaves]))) _ (valid_cons vh un bdR)
+    apply cont x (hP.2 x (by rw [evalLoopTail]; exact mem_fork_right g (by simp [Tree.leaves]))) _ (valid_cons vh un bdR)
     rcases hP.1 with ⟨eq,mark,eh,pres⟩|⟨lt,mark,clean⟩
     · left; refine ⟨eq,mark,List.mem_cons_of_mem _ eh,?_⟩
       intro j hj; simpa [show j ≠ back from fun h => hj (Or.inr (Or.inl h))] using pres j hj
@@ -82,16 +82,16 @@ theorem loop_correct {code : Array NFA.Node} {back out entry : Nat} {f : Meaning
       · exact String.Pos.lt_trans h lt
     · intro z hz
       apply ha.2
-      rw [more,hm]
+      rw [evalLoopTail,hm]
       apply mem_fork_left g
       apply mem_bind_of hb
       rw [dite_eq_left lt]
       exact hz
   have takeMem (hstop : ¬ (!req && consuming && m.isSome) = true) (x : Hit s)
       (hx : x ∈ (f p m).leaves) (allow : ¬ (x.stop = p ∧ m.isSome)) :
-      ∀ z ∈ (more g f x).leaves, z ∈ (loopMeaning f req g consuming p m).leaves := by
+      ∀ z ∈ (evalLoopTail g f x).leaves, z ∈ (loopMeaning f req g consuming p m).leaves := by
     intro z hz
-    have ht : z ∈ ((f p m).bind fun h => if h.stop = p ∧ m.isSome then .fail else more g f h).leaves := by
+    have ht : z ∈ ((f p m).bind fun h => if h.stop = p ∧ m.isSome then .fail else evalLoopTail g f h).leaves := by
       apply mem_bind_of hx
       simpa [allow] using hz
     unfold loopMeaning
@@ -105,7 +105,7 @@ theorem loop_correct {code : Array NFA.Node} {back out entry : Nat} {f : Meaning
       (histR : back ∈ hist ↔ (consuming = true ∧ !req = true) ∨ m.isSome = true)
       (rd : match m with | none => Fresh body.region hist | some r => body.marked r hist) :
       run code body.entry p hist slots =
-        (f p m).bind (fun x => if x.stop = p ∧ m.isSome then .fail else (more g f x).bind K) := by
+        (f p m).bind (fun x => if x.stop = p ∧ m.isSome then .fail else (evalLoopTail g f x).bind K) := by
     apply body.correct _ _ _ _ vh (by cases m <;> exact rd)
     intro x hx after va post
     rcases post with ⟨eq,mark,be,pres⟩|⟨lt,r,mark,md,clean⟩
@@ -143,8 +143,8 @@ theorem loop_correct {code : Array NFA.Node} {back out entry : Nat} {f : Meaning
     | some r =>
       apply body.markedOutside _ ready.2.2
       intro j hj; simp [show j ≠ entry from fun h => entryOutside (h ▸ hj)]
-  have bindIf (x : Hit s) : ((if x.stop = p ∧ m.isSome then Tree.fail else more g f x).bind K) =
-      (if x.stop = p ∧ m.isSome then Tree.fail else (more g f x).bind K) := by split <;> rfl
+  have bindIf (x : Hit s) : ((if x.stop = p ∧ m.isSome then Tree.fail else evalLoopTail g f x).bind K) =
+      (if x.stop = p ∧ m.isSome then Tree.fail else (evalLoopTail g f x).bind K) := by split <;> rfl
   have eqChoice (a b : Tree (Hit s)) : choice g a b = fork g a b := rfl
   unfold loopMeaning
   cases req
@@ -162,7 +162,7 @@ theorem loop_correct {code : Array NFA.Node} {back out entry : Nat} {f : Meaning
       rw [run_split (l := body.entry) (r := out) (g := g) (by simpa using nodeE) v eFresh bdE]
       rw [startBody _ vE (by simp) (by simp) outsideE hR (by cases m <;> exact rdE)]
       simpa [eqChoice, bind_fork, bind_assoc, Tree.bind, bindIf, replay] using
-        congrArg (fork g ((f p m).bind fun x => if x.stop = p ∧ m.isSome then .fail else (more g f x).bind K)) sk
+        congrArg (fork g ((f p m).bind fun x => if x.stop = p ∧ m.isSome then .fail else (evalLoopTail g f x).bind K)) sk
     case true =>
       rw [run_eps (by simpa using nodeE) v eFresh bdE]
       cases m with
@@ -184,7 +184,7 @@ theorem loop_correct {code : Array NFA.Node} {back out entry : Nat} {f : Meaning
         have sk := cont ⟨p, [], none⟩ (by unfold loopMeaning; simp; exact mem_fork_right g (by simp [Tree.leaves])) (back :: entry :: seen) vR (Or.inl ⟨rfl,rfl,by simp,oR⟩)
         rw [run_split nodeR vE un bdR, startBody _ vR (by simp) (by simp) oR hR rdR]
         simpa [eqChoice,bind_fork,bind_assoc,Tree.bind,replay] using
-          congrArg (fork g ((f p none).bind fun x => (more g f x).bind K)) sk
+          congrArg (fork g ((f p none).bind fun x => (evalLoopTail g f x).bind K)) sk
 
 
 def Body.ready {code back f} (b : Body (s := s) code back f) (m : Mark) (hist : List Nat) : Prop :=
@@ -199,7 +199,7 @@ def catMeaning (f g : Meaning s) : Meaning s := fun p m =>
       (g x.stop (if x.stop = p then rhs m else none)).bind fun y => .done (catHit x y)
 
 def catMarked {code out} {f g : Meaning s} {b : Body (s := s) code out g} (a : Body code b.entry f)
-    (r : Read) (hist : List Nat) : Prop :=
+    (r : ReadPath) (hist : List Nat) : Prop :=
   match r with
   | .here => False
   | .left k => a.marked k hist ∧ b.entry ∈ hist

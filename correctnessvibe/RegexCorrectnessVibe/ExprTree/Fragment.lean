@@ -67,7 +67,7 @@ structure Body (code : Array NFA.Node) (back : Nat) (meaning : Meaning s) where
   entry : Nat
   region : Region
   backOutside : ¬ region back
-  marked : Read → List Nat → Prop
+  marked : ReadPath → List Nat → Prop
   correct : ∀ (p : s.Pos) (seen : List Nat) (slots : Slots s) (m : Mark)
     (_v : Valid code seen),
     (match m with | none => Fresh region seen | some r => marked r seen) →
@@ -119,8 +119,8 @@ theorem back_correct {code : Array NFA.Node} {back out : Nat} {f : Meaning s}
     (K : Hit s → Tree (s.Pos × Slots s))
     (exit : ∀ x seen, Valid code seen → back ∉ seen → BodyReady body x seen → P x seen →
       run code out x.stop (back :: seen) (replay initial x.writes) = K x) :
-    run code back x.stop seen (replay initial x.writes) = (more g f x).bind K := by
-  rw [run_split node v unseen bounded, more]
+    run code back x.stop seen (replay initial x.writes) = (evalLoopTail g f x).bind K := by
+  rw [run_split node v unseen bounded, evalLoopTail]
   change _ = (fork g _ (.done x)).bind K
   rw [bind_fork, Tree.bind, ← exit x seen v unseen ready inv]
   congr 1
@@ -164,7 +164,7 @@ theorem run_eps {code : Array NFA.Node} {pc next : Nat} {p : s.Pos} {seen} {slot
     simpa [explore, fresh, nd] using explore_stable (pc := next) (slots := slots) h (Nat.le_refl _) nodup bounds
 
 
-def Post (I : Region) (entry : Nat) (marked : Read → List Nat → Prop)
+def Post (I : Region) (entry : Nat) (marked : ReadPath → List Nat → Prop)
     (p : s.Pos) (seen : List Nat) (x : Hit s) (after : List Nat) : Prop :=
   (x.stop = p ∧ x.last = none ∧ entry ∈ after ∧ Outside I seen after) ∨
   (p < x.stop ∧ ∃ r, x.last = some r ∧ marked r after ∧ Fresh (fun j => ¬ I j) after)

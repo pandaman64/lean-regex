@@ -45,9 +45,9 @@ def Sound (a : Expr) (f : Meaning s) := ∀ p m x, x ∈ (f p m).leaves →
 
 /-- The loop tail appends the writes of zero or more additional iterations. -/
 theorem tailSound {a : Expr} {f : Meaning s} (ih : Sound a f) (g : Bool) (x z : Hit s)
-    (h : z ∈ (more g f x).leaves) :
+    (h : z ∈ (evalLoopTail g f x).leaves) :
     ∃ c, Expr.Captures x.stop z.stop c (.loop false g a) ∧ z.writes = x.writes ++ c.writes := by
-  rw [more] at h
+  rw [evalLoopTail] at h
   rcases memChoice h with h | h
   · split at h
     · simp [Tree.leaves] at h
