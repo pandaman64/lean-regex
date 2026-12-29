@@ -20,10 +20,11 @@ The driver theorems require `NFA.WellFormed`. The public theorem requires `Regex
 ## Expr tree prototype
 
 `ExprTree.lean` defines an executable anchored tree directly on `Expr`. Its
-continuation uses syntax occurrences and action phases, not NFA addresses.
-At each input position a branch can visit an action once. A successful read
-restores the full set of available actions; sibling branches start with the
-same available actions. Successful leaves keep the ordered capture writes.
+cursor contains a focused subexpression and its stack of surrounding frames.
+The frames distinguish occurrences even when both alternatives are the same
+expression. The cursor also identifies group closes and loop backedges. At
+each input position a branch can visit a cursor once; a successful read clears
+that branch's visited list. Successful leaves keep the ordered capture writes.
 
 A required loop enters its body before considering the exit. An optional loop
 with a `mustConsume` body starts at the same choice used on later iterations.
@@ -32,7 +33,9 @@ repetition reuses the same body occurrence.
 
 This evaluator is an executable reference semantics, not a production
 matcher. It builds the entire backtracking tree, which can grow exponentially,
-and checking and removing a key takes time linear in the current key list.
+and checking for a revisit compares the current cursor against its visited list.
+The syntax inventory and the remaining UTF-8 bytes give a sufficient fuel
+bound. Increasing fuel beyond it preserves even the unprojected writes.
 
 `Expr.Ordered.tree_compile_eq` proves that replaying the capture writes on each
 Expr leaf gives exactly the compiled NFA's anchored tree, including failing
@@ -40,11 +43,15 @@ branches. The proof relates continuation steps directly to NFA instructions
 and does not use `NFA.Path`. The first result and the ordered leaves are
 corollaries; `ExprTreeTest.lean` also compares both by execution.
 
-The compiler proof assigns syntax keys to real instruction addresses. A
-single fragment invariant records both the preserved instructions and their
-keys on the range appended by `pushRegex`. The tree-equality and endpoint
-proofs share the same one-step correspondence; neither builds a second
-instruction array. A loop's body range excludes its patched backedge.
+The compiler proof assigns every instruction its cursor. The cursor table is
+injective because different child frames distinguish different syntax
+occurrences. On each fragment appended by `pushRegex`, decoding the real
+instruction and its targets gives the same step as the cursor. The fragment
+proof takes one assumption about the exit: its address labels the cursor
+obtained by resuming out of the fragment. The `step_at` lemma exposes the
+instruction and the lookup for each successor. Tree equality, endpoint
+completeness, and fuel adequacy all use it. A loop's body range excludes its
+patched backedge.
 
 `Expr.Ordered.firstAtOrAfter_compile_eq` extends this result to unanchored
 search. Both sides try valid starts in input order, including EOF, and agree

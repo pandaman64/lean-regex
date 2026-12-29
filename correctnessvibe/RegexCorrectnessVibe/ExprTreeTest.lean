@@ -22,6 +22,10 @@ open Regex.NFA.Semantics.Backtracking
 #guard_msgs (whitespace := lax) in
 #print axioms Regex.Data.Expr.Ordered.exists_leaf_iff_captures
 
+/-- info: 'Regex.Data.Expr.Ordered.extra_fuel_preserves_writes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Regex.Data.Expr.Ordered.extra_fuel_preserves_writes
+
 /-- info: 'Regex.IsSearchRegex.tree_firstAtOrAfter_eq_of_findStart' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms Regex.IsSearchRegex.tree_firstAtOrAfter_eq_of_findStart
@@ -72,6 +76,15 @@ private def observeTree {α : Type} (leaf : α → Observation) : Tree α → Ob
   let nfa := observeTree (observe 4) (tree e p)
   unless expr == expected && nfa == expected do
     throw (IO.userError s!"nullable star tree shape: expected {repr expected}; Expr {repr expr}; NFA {repr nfa}")
+
+#eval show IO Unit from do
+  -- Distinct sibling cursors share one group close. Neither equal alternatives
+  -- nor repeated slot writes may be collapsed to a single observation.
+  let e := Expr.group 1 (.alternate (.group 1 .epsilon) (.group 1 .epsilon))
+  let p := "".startPos
+  let leaves := (Expr.Ordered.tree e p).leaves.map fun (_, writes) => writes.map Prod.fst
+  unless leaves == [[2, 2, 3, 3], [2, 2, 3, 3]] do
+    throw (IO.userError s!"identical alternatives lost leaves or raw writes: {repr leaves}")
 
 private def starts (s : String) (p : s.Pos) : List s.Pos :=
   p :: if h : p = s.endPos then [] else starts s (p.next h)
