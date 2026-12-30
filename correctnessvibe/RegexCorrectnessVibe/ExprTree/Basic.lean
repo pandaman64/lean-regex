@@ -12,11 +12,11 @@ Like `Expr.Captures`, we build a match from matches of the immediate subexpressi
 Where a derivation of `Expr.Captures` describes one success, our tree records the
 order in which to try alternatives, including failed branches and duplicate successes.
 
-The difficulty is deciding what we may try again when a loop repeats. We give each
-expression a meaning that works both on a first attempt and on a retry. The only
-extra information we pass on a retry is **where in the expression the previous
-match read its last character**. The syntax tells us how to use that information.
-We need no execution cursor, stack of frames, visited set, or fuel.
+The difficulty is deciding what we may try again when a loop repeats. Consuming
+a character advances the input position, so only what happened *after* that
+step can still restrict the next iteration. We remember **which action in the
+expression last advanced the input position**. The syntax tells us how to use
+that information without keeping a stack of frames or a set of visited locations.
 
 ## Reading the tree
 
@@ -24,13 +24,18 @@ We need no execution cursor, stack of frames, visited set, or fuel.
 choice that prefers `l` to `r`. `Tree.leaves` lists successes in priority order.
 `Tree.first` returns the first such success, or `none` if there is no success.
 
-The search tree is not a copy of the syntax tree. Alternation makes a fork.
-Concatenation uses `Tree.bind`: replace each successful leaf of the left tree
-with the tree for the right operand starting where the left match ended. Keep
-every failure and fork. This tries all continuations of a preferred prefix
-before falling back to the next prefix. A group wraps the body's writes with
-its own opening and closing writes. Greediness orders the branches of a choice;
-it does not compare the lengths of all successful matches.
+The shape of the search tree reflects the choices we make while matching.
+Whereas alternation introduces a fork, concatenation uses `Tree.bind` to replace
+each successful leaf of the left operand with the tree for the right operand,
+starting where that particular match ended. This preserves the forks and failures
+on the left, so we try every continuation of a preferred match before moving on
+to the next one. A capture group preserves the body's choices too, recording
+where the group opened and closed for each successful match.
+
+Branch order determines which match wins. For instance, `a | ab` on `ab`
+prefers `a`, whereas the usual POSIX leftmost-longest rule prefers
+`ab` because it is longer and starts at the same position. Greediness
+also acts locally: it gives another iteration priority over stopping.
 
 ## Why restrict retries?
 
@@ -44,48 +49,59 @@ an *optional* iteration that consumes no input. Thus `*` may take zero iteration
 but may not count an empty match as one iteration. The mandatory first iteration
 of `+` may be empty.
 
-Here we target the repetition behavior of C++ RE2, Rust's `regex`, and Go's
-`regexp`. We express the policy as follows: **on one branch of the search, do
-not perform the same syntactic action twice at the same input position**.
-For example, choosing between alternatives counts as one action, regardless of
-which alternative we take. The restriction is local to the branch. Trying the
-left alternative does not impose any new restriction on its sibling. Once we
-read a character, all actions so far took place at earlier input positions and
-can no longer block us.
+We target the repetition behavior of C++ RE2, Rust's `regex`, and Go's `regexp`.
+Instead of rejecting every empty optional iteration, we restrict what a loop
+can do again without advancing:
+
+**On any one branch of the search, each syntactic action may occur at most
+once at a given input position.**
+
+After consuming a character we can perform the same action again because we
+are at a new position. At a fork, both branches inherit the restrictions from
+their common prefix. Actions taken while exploring one branch impose no new
+restrictions on the other.
 
 Consider the greedy pattern `()*`, where `()` captures the empty string.
-ECMAScript takes zero iterations and leaves the group unset. Here the first
-iteration succeeds and captures the empty string. Trying to enter the body
-again would revisit its opening at the same position, so that attempt fails.
-We can still stop after one iteration. The zero-iteration success is also in
-the tree, with lower priority and no writes. Even for `ε*`, where the writes
-agree, these are two distinct leaves.
+ECMAScript takes zero iterations and leaves the group unset. Here we can open
+and close the group once, capturing the empty string. Starting a second
+iteration would open the same group again without any intervening consumption,
+so that attempt fails. We can still stop after one iteration. The zero-iteration
+match also remains in the tree, with lower priority. Even for `ε*`, where neither
+match captures anything, the two successes occupy distinct leaves.
 
 ## What counts as the same action?
 
-To apply the repetition rule, we need to identify an action across iterations.
 An action belongs to a particular occurrence of an expression in the syntax.
-In `a · a`, the two occurrences of `a` give us two different reads. In `a*`,
-every iteration uses the same read. It can match several characters in a row
-because each time it succeeds, the input position advances.
+In `a · a`, matching the first `a` and matching the second are different actions.
+In `a*`, every iteration uses the same action to match `a`.
 
-Here are the actions to consider when matching each form of expression:
-
-* `∅` fails immediately. `ε` succeeds without moving past any input.
-* An anchor tests a condition at the current position without advancing.
+* `∅` fails immediately. `ε` succeeds without advancing.
+* An anchor tests a condition at the current input position.
 * A character or character class tests the next character and consumes it on success.
-* `l | r` makes one choice, then matches the chosen operand.
+* In `l | r`, **choosing an arm is itself an action**. Matching the chosen arm
+  then performs the actions of that arm.
 * `l · r` matches `l`, then `r`. Concatenation adds no action of its own.
 * A capture group records where it opens, matches its body, then records where
   it closes. Opening and closing are separate actions.
-* `e+` matches `e`, then chooses whether to repeat or stop after each iteration.
-* `e*` also lets us choose whether to start at all. The last section explains
-  when this initial choice and the choice after an iteration count as one action.
+* After each iteration of `e+` or `e*`, the loop chooses whether to repeat or
+  stop. A star also lets us choose whether to start at all. The last section
+  explains when the initial choice and the choice after an iteration count as
+  the same action.
 
-In particular, choosing `ε` and choosing `b` in `ε | b` are two outcomes of
-**one action**. If we chose `ε` in one iteration, can we come back in the next
-iteration and choose `b` instead? That depends on whether we have moved past
-the position where we made the choice.
+Only a successful character or character-class match advances the input position.
+We call this a *consuming action*. A word boundary, for example, may inspect the
+characters on either side of the current position without consuming either one.
+
+Two consequences will matter in the next example:
+
+* If we chose `ε` in `ε | b`, we cannot come back in a later iteration and
+  choose `b` at the same input position. The two arms are different outcomes
+  of the same choice. We must advance before making that choice again.
+* **Every iteration after the first must consume input.** Suppose a loop
+  chooses to repeat at position `p`. To accept the next iteration, the loop
+  must decide again whether to repeat or stop. If the body matched without
+  advancing, the loop would make that decision twice at `p`. Even stopping
+  would require making the forbidden choice.
 
 ## Can we match each iteration from scratch?
 
@@ -99,20 +115,20 @@ U = (a | ε) · R
 ```
 
 Parentheses here and below group expressions without capturing. Follow the
-preferred first iteration: choose `a` on the left, read it, then choose `ε`
+preferred first iteration: choose `a` on the left, consume it, then choose `ε`
 in `R`. We are now just before `b`. Compare two ways to start `U` here:
 
 * **Start a new search at `b`.** The `a` fails, so we take `ε` on the left.
-  In `R` we can match `ε` or, as a second possibility, read `b`.
+  In `R` we can match `ε` or, as a second possibility, consume `b`.
 * **Try the next iteration at `b`.** We can still choose `ε` on the left:
-  we chose between `a` and `ε` before reading `a`. But we made the choice
-  in `R` *after* reading `a`, right where we are now. The repetition rule forbids
+  we chose between `a` and `ε` before consuming `a`. But we made the choice
+  in `R` *after* consuming `a`, right where we are now. The repetition rule forbids
   making it again. This attempt fails before we try either arm of `R`.
 
 So `U*` first matches just `a`. It can match `ab` by going back to the first
-iteration and choosing `b` there, but stopping after the preferred first
-iteration comes first. A rule that merely required the next iteration to read
-at least one character would have let us read `b` in that iteration instead.
+iteration and choosing `b` there, but stopping after the preferred iteration
+comes first. Requiring progress alone would miss the problem: consuming `b`
+in the second iteration would advance the input, yet `R` cannot even start.
 
 The starting position alone does not tell us which matches are available.
 What information about the previous iteration do we need?
@@ -133,6 +149,13 @@ s.Pos → Tree (Result s)
 Could we inspect this tree, including the branch we took in the previous
 iteration, to decide what we can try next? If so, two bodies that give the
 same tree at every starting position must also give the same tree under `*`.
+
+In other words, writing `U*` and `V*` for greedy stars, we would expect
+
+```
+tree U = tree V  ⇒  tree (U*) = tree (V*)
+```
+
 Let's test that prediction by distributing concatenation over alternation:
 
 ```
@@ -147,108 +170,130 @@ followed by `R` on the right, just as in `V`. This works at every starting
 position, even when `a` fails. The tree does not tell us whether the two
 uses of `R` came from one occurrence or two.
 
-Now try `V*` on `ab`. As before, the first iteration reads `a` and takes the
-empty alternative in `R₁`. The second iteration takes the other arm of `V`.
-This time we reach `R₂`, whose choice we have not yet made. Its `ε` would
-bring us back to the repeat-or-stop choice without advancing, so that attempt
-fails. We can still try `b` in `R₂`, and it succeeds. Thus `V*` first matches
-`ab`, whereas `U*` first matches `a`.
+Now try `V*` on `ab`. The first iteration consumes `a` and chooses `ε` in
+`R₁`. In the second iteration, `a` fails, so we try `ε · R₂`. We have not yet
+made the choice in `R₂`, so both alternatives are available. Choosing `ε`
+would make the entire second iteration empty. As we saw above, only the first
+iteration may be empty. Choosing `b` instead consumes a character, so the
+second iteration succeeds and `V*` first matches `ab`.
 
-Any operation on the two identical body meanings above would give identical
-results. It could not even predict the first match of both stars correctly.
-We therefore give each body a richer meaning: it must also tell us how to
-match it again subject to restrictions from the previous iteration.
+Thus `tree U = tree V`, yet `tree (U*) ≠ tree (V*)`: even the first matches
+are different. To define repetition compositionally, we need a richer meaning
+for the body that preserves the distinction between reusing `R` and trying
+a separate copy.
 
 ## What do we need to remember between iterations?
 
-One way to enforce the rule would be to remember every action performed at
-the current position on this branch. Before performing an action, check whether
-we have already performed it here. If so, that attempt fails. We say the action
-is *blocked*. Whenever we read a character, we can forget the whole record:
-we have moved to a position we have not visited on this branch.
+### Which actions can still matter?
 
-Instead of keeping that record, consider what the previous iteration tells us
-when we are about to try a particular subexpression again. We use three cases:
+To decide whether the next action is allowed, we could keep a record of every
+action performed at the current position on this branch. An action already in
+the record is *blocked*: performing it again here would violate the repetition
+rule. Whenever we consume a character we can discard the entire record,
+including the consuming action itself, since it took place at the old position.
 
-* **Blocked.** We already performed the action that starts this subexpression
-  at this position. The rule forbids even starting it again, so the caller
-  returns a failed branch without evaluating the subexpression.
-* **Fresh.** We need no information from the previous iteration to match this
-  subexpression. We can try it from scratch. Actions elsewhere in the loop
-  may still be blocked.
-* **Marked.** The previous iteration read its last character inside this
-  subexpression. We can start it again, but actions performed inside it after
-  that read may be blocked. We remember where the read occurred so that we can
-  check for those actions as we go.
+Suppose an iteration consumes at least one character. The only actions we still
+need to consider are those performed **after the last consuming action**.
+Can we decide what to allow without recording all of them?
 
-For example, just before the second iteration of `U` on `ab`, we have:
+### What can we infer from the last consuming action?
+
+Compare two expressions that just matched `a`. In both, the left child consumed
+the last character. The syntax tells us what had to happen next:
+
+* In `a · ε` we then matched `ε` at the new position. The right operand is blocked.
+* In `a | ε` we chose the left arm before consuming `a` and never tried `ε` on
+  this branch. At the new position we may choose again and either arm is available.
+
+For a larger expression, follow the path to the last consuming action. At each
+step the enclosing expression tells us what happened outside the child we follow:
+
+* **Alternation.** We made the choice before consuming the character. The other
+  arm was not taken, so we can try it from scratch.
+* **Concatenation.** If the right operand consumed the last character, we
+  finished the left operand earlier, so we can try it from scratch. If the left
+  operand consumed the last character, the right operand must have matched
+  without advancing. Its first action is blocked at the current position.
+* **Group.** We opened the group before consuming the character and closed it
+  afterwards. We may open it again, but we cannot close it again unless the
+  body advances the input.
+* **Loop.** To finish the loop we chose to stop after the body consumed its
+  last character. We cannot make that choice again here. The last section
+  explains when this also prevents us from starting the loop again.
+
+Apply the same reasoning inside the child until we reach the character or
+character class that consumed the input. We need not reconstruct the entire
+match. In `a · (ε | ε)`, for instance, we cannot tell which `ε` matched.
+Either way the choice itself is blocked. Until we advance we cannot reach
+either arm, and once we advance it no longer matters which one we used.
+
+### How do we use this information on a retry?
+
+When we reach a subexpression in the next iteration, we now have three ways
+to proceed:
+
+* **Blocked.** Its first action has already occurred here. Reject the attempt
+  without starting the subexpression.
+* **Fresh.** No earlier action inside the subexpression can prevent us from
+  matching it here. Try it from scratch.
+* **Marked.** The previous iteration consumed its last character inside this
+  subexpression. Start matching it again, using the path to that action to
+  check which actions, if any, are blocked as we proceed.
+
+For example, after the preferred first iteration of `U` on `ab`:
 
 ```
-U = (a | ε) · R       marked
-    a | ε             marked
-        a             marked
-        ε             fresh
-    R = ε | b         blocked
+Expression             Information for the next iteration
+U = (a | ε) · R        Marked
+a | ε                  Marked
+a                      Marked
+ε in (a | ε)           Fresh
+R = ε | b              Blocked
 ```
 
-The last read was the `a`, so we mark `U`, its left operand, and the `a`
-itself. The left `ε` is fresh: we did not take it. The choice on the right
-is blocked because we made it just before `b`. We need not classify its arms.
-If we reach that choice without reading, neither arm is accessible. If we
-read first, both arms are fresh at the new position.
+The `a` consumed the last character, so the path passes through `U` and its
+left operand to `a`. Even `a` itself is marked, although matching it again
+is allowed at the new position. We never tried the left operand's `ε` on this
+branch. We did make the choice in `R` just before `b`, and the input position
+has not advanced since then. That blocks the choice in `R`, so we need not
+classify `R`'s arms.
 
-## Why is the last read enough?
+### Giving each expression a richer meaning
 
-We need to decide whether the next action is allowed, not reconstruct every
-action of the previous iteration. How can the location of one read tell us
-which actions to check? Compare two expressions that just matched `a`:
+Recall that `s.Pos → Tree (Result s)` only describes how to match from scratch.
+We now give each expression a meaning that also accepts a mark on a retry and
+reports enough information at each success to prepare the next retry. We call
+the evaluator `eval`. Its type, with `Meaning` expanded, is
 
 ```
-a · ε       We read a, then matched ε at the new position.
-a | ε       We chose the left arm, then read a. We never matched ε.
+eval : Expr → s.Pos → Mark → Tree (Hit s)
 ```
 
-In both cases the last read was in the left child. The **syntax** tells us
-what had to happen next. In the concatenation the right operand is blocked.
-In the alternation it is fresh, and we can choose again because the choice
-preceded the read. Here the alternation is marked even though no action inside
-it is blocked. The read itself took place at the earlier position too.
+`eval e p m` starts matching expression `e` at input position `p`. If the first
+action is blocked, the caller supplies `.fail` instead of calling `eval`. That
+leaves just two cases for `m : Mark`: `none` for a fresh attempt and `some r`
+for a marked one. The path `r : ConsumePath` uses `left` and `right` at binary
+expressions and `here` at a character or character class. A group or loop has
+only one child, so there is no step to record. In both `a · ε` and `a | ε`,
+for example, the path to `a` is `.left .here`.
 
-The same reasoning works as we descend through a larger expression. Follow
-the child containing the last read and apply the same question there. For
-everything outside that child, the parent tells us what we need to know:
+Each successful leaf carries a `Hit` describing this particular match:
 
-* In an alternation, the other arm is fresh. In a concatenation, if the read
-  was on the right, the left ran before it and is fresh. If the read was on
-  the left, the right must have matched without reading and its entry is blocked.
-  This is the reasoning that rules out a second visit to `R` in `U`.
-* A group opened before the read and closed after it. We can open it again,
-  but if its body now matches without reading, we cannot close it here again.
-* A loop that finished after reading in its body must have chosen to stop
-  after the last read. We account for that choice as described below.
+* `stop` is the position where the match ended.
+* `writes` lists the capture slot updates in order, including repeated updates.
+* `last` is `some r` if the action at `r` consumed the last character of this
+  match, or `none` if the match consumed no input.
 
-We can lose information safely. In `a · (ε | ε)` we cannot tell which `ε`
-matched. Either way the choice itself is blocked, so we will never need to
-know which arm it took at this position.
-
-`ConsumePath` records just the steps needed to find the read in the syntax:
-`left` or `right` at each binary expression, and `here` at a character or
-character class. Groups and loops have just one child, so we know which way
-to go without recording a step. The path for `a` in both examples above is
-`.left .here`. This is a location in the expression, not in the input.
-
-This gives us the extra argument of `eval e p m`. Once the caller has ruled
-out a blocked entry, `m : Mark` is either `none` for a fresh attempt or
-`some r` for a marked one with read path `r`. In both cases we start at the
-beginning of `e` at input position `p`. To supply the path for a later retry,
-we record the last read of each successful match in its `Hit`.
+The surrounding loop can use `stop` and `last` to retry the body and accumulate
+capture updates across iterations. At the top level, `tree` starts with `none`
+and keeps only `stop` and `writes` from each successful leaf.
 
 ## Starting a loop and continuing it
 
 We describe `e*` as a choice between matching `e+` and stopping immediately.
 To describe `e+`, we match `e` once and then decide how to finish the loop.
 Call this remaining part the *tail*. Here is the structure of the choices,
-leaving out the retry checks and capture writes for the moment:
+leaving out the retry checks and capture updates for the moment:
 
 ```
 plus(e) = match(e) >>= tail(e)
@@ -264,37 +309,40 @@ loops try another iteration first; lazy loops try stopping first.
 Which choices count as the same action? Each iteration reuses the actions of
 the body `e`. In addition, the loop has the following choices:
 
-* **`e+`** has one choice, made after each iteration: repeat or stop. There
-  is no choice before the first match of `e`.
-* **`e*` with `e.mustConsume = false`** has two distinct choices: whether to
-  start, and whether to repeat. If they were the same, an empty first match
-  would revisit the initial choice before we could stop. We would lose the
-  preferred one-iteration capture in `()*`.
-* **`e*` with `e.mustConsume = true`** uses one choice both at the start and
-  after each iteration. Every successful body match advances, so it cannot
-  return to that choice at the same position. Sharing the choice is part of
-  the policy we model. Progress alone does not require sharing. `mustConsume`
-  is conservative: `false` does not guarantee that an empty match exists.
+* **`e+`** has one choice: repeat or stop after an iteration. There is no
+  choice before the first attempt to match `e`.
+* **`e*` with `e.mustConsume = false`** has separate choices for starting and
+  continuing. In `()*`, for example, we choose to start and the group captures
+  the empty string. If stopping required making the initial choice again, we
+  would have to make it twice at the same position. The repetition rule would
+  forbid us to stop with the one-iteration capture we want.
+* **`e*` with `e.mustConsume = true`** uses one choice both to start and to
+  continue. This works because every successful match of `e` advances the
+  input before the loop next needs to choose. The test is conservative:
+  `false` does not guarantee that an empty match exists.
 
-Now apply the repetition rule to the tail. Stopping always keeps the result
-so far. If the first iteration read nothing, we already entered the body here,
-so the repeat branch fails before trying it. Otherwise we can retry the body
-with its last read marked. We just chose to repeat, so an empty body match
-would return to that same choice at the same position. Only that attempt
-fails: in `V` above, we can still try `b` after rejecting `ε` in `R₂`.
-A match that advances lets us make the choice again at the new position.
+Why does sharing matter if the body always advances? Consider `(a*)+` on `aa`.
+The inner star can consume both characters in one invocation. Now follow a
+different branch: after consuming the first `a`, the inner star chooses to stop.
+The outer plus then tries to start the same star again just before the second
+`a`. With a shared choice, starting would repeat the action used to stop, and
+nothing has advanced the input since then. This attempt fails. With separate
+choices, the star could start again and consume the second `a`. The tree would
+have an extra way to match `aa`, even though the preferred match here is the same.
 
-Starting a loop again inside an outer repetition is different from continuing
-it. In `(a*)+` on `aa`, after reading one `a` the inner star can choose to
-continue and read the second `a`. If it stops instead, the outer plus cannot
-start that star again here: starting would reuse the very choice used to stop.
-Neither trying the body nor taking the zero-iteration exit is available.
+Finally, distinguish two places where the repetition rule can reject an attempt:
 
-In `((a | ε)*)+` the inner star has a separate initial choice. On re-entry
-it can take the zero-iteration exit or try its body again. If the body reads
-`a`, it can reach the repeat-or-stop choice at a new position. If the body
-matches `ε`, it reaches the choice already used to stop and fails there.
-The same check applies when re-entering a plus, which must try its body.
+* **Continuing a loop.** `evalLoopTail` can always stop with the accepted
+  iterations. If the first iteration consumed nothing, starting the body again
+  would repeat its first action. Otherwise we retry the body with the path to
+  the body's last consuming action. Each success must advance past the position
+  where we chose to repeat. This is why the empty match of `ε · R₂` in `V*`
+  fails as a second iteration while its match of `b` succeeds.
+* **Starting a loop again.** If the initial choice is separate, a marked star
+  can still take the zero-iteration exit. If it tries the body instead, an
+  empty match would require making the choice already used to stop the previous
+  invocation at this position. A plus has the same restriction on its first
+  body match but offers no zero-iteration exit.
 
 For background on these choices, see
 [Rust regex issue 779](https://github.com/rust-lang/regex/issues/779)
@@ -313,7 +361,7 @@ namespace Regex.Data.Expr.Ordered
 Each pair `(slot, p)` records the input position `p` to store in `slot`.
 Opening group `i` writes slot `2*i`; closing it writes slot `2*i+1`.
 
-When a group matches several times, we keep every write. This lets us combine
+When a group matches several times, we keep every capture update. This lets us combine
 successive matches by appending their lists, without having to know the previous
 contents of any slot. -/
 abbrev Writes (s : String) := List (Nat × s.Pos)
@@ -323,21 +371,21 @@ and which capture writes to apply. The starting position is already known to the
 
 For example, at position `p` a group that captures the empty string and a group
 that we skip both leave us at `p`. The former records an opening and a closing
-at `p`; the latter contributes no writes. -/
+at `p`; the latter leaves the capture slots unchanged. -/
 abbrev Result (s : String) := s.Pos × Writes s
 
-/-- A path from an expression to the leaf that read a character. On a retry we
-follow this path to decide whether the next action is allowed, without having
-to reconstruct every action that followed the read.
+/-- A path through the syntax of an expression to an action that consumes input.
+We use it to remember which action consumed the last character of a match.
+On a retry, the path and the syntax together tell us which actions are allowed.
 
 At a concatenation or alternation, `left` and `right` tell us which child to
 follow. At a group or loop there is only one possible child, so we need no step.
-`here` identifies the character or character class that performed the read.
+`here` identifies the character or character class that consumes input.
 
 For example, in `U = (a | ε) · (ε | b)` the path to `a` is `.left (.left .here)`:
 first take the left operand of the concatenation, then the left alternative.
-Relative to `a | ε` the same read is `.left .here`. Wrapping `U` in a group or
-repeating it leaves the path unchanged, however many times we read that `a`. -/
+Relative to `a | ε` the path to that same action is `.left .here`. Neither
+wrapping `U` in a group nor repeating it changes the path. -/
 inductive ConsumePath where
   | here | left (r : ConsumePath) | right (r : ConsumePath)
 
@@ -345,9 +393,8 @@ inductive ConsumePath where
 when trying it at the current input position.
 
 * `none`: match it from scratch. Actions outside this expression may still be blocked.
-* `some r`: an earlier match of this occurrence finished here after reading its
-  last character at `r`. Use the syntax and `r` to check whether the retry would
-  repeat any actions performed here after that read.
+* `some r`: an earlier match of this occurrence ended here. The action at `r`
+  consumed its last character. Check for actions performed here since then.
 
 For instance, `some (.left .here)` tells us to check the right operand of `a · ε`
 because we already matched it here. In `a | ε` the same mark leaves `ε` available.
@@ -356,22 +403,22 @@ If starting the expression would itself repeat an action, the caller already
 knows the attempt must fail. It supplies `.fail` without passing a mark to `eval`. -/
 abbrev Mark := Option ConsumePath
 
-/-- `lhs m` gives the left child its part of the parent's last-read path.
+/-- `lhs m` gives the left child the path relative to it.
 For example, when entering `a | ε` on a retry of `(a | ε) · (ε | b)`, we remove
 the step that selected the left operand of the concatenation:
 `lhs (some (.left (.left .here))) = some (.left .here)`.
 
-If the last read was on the right, the left is fresh. In an alternation we did
-not take it; in a concatenation we finished it before that read. -/
+If the right child consumed the last character, the left is fresh. In an alternation
+we did not take it; in a concatenation we finished it before consuming that character. -/
 def lhs : Mark → Mark | some (.left r) => some r | _ => none
 
 /-- `rhs m` gives the right child the path relative to it: `some (.right r)`
-becomes `some r`. If the last read was elsewhere, there is no path to pass on.
+becomes `some r`. If the path points elsewhere, there is no path to pass on.
 
 Can we then try the right child from scratch? In an alternation, yes. In a
-concatenation, a last read on the left means we already entered the right child
+concatenation, if the left consumed the last character, we already entered the right child
 at this position. The caller must reject that retry unless the left has since
-read a character. `rhs` projects a path; the caller decides whether to enter. -/
+advanced. `rhs` projects a path; the caller decides whether to enter. -/
 def rhs : Mark → Mark | some (.right r) => some r | _ => none
 
 /-- One successful match, with enough information for an enclosing expression
@@ -379,11 +426,11 @@ to continue matching or try another iteration.
 
 * `stop` is the input position just after the match.
 * `writes` lists the capture updates made by this match, in order.
-* `last` tells us what this match read. It is `none` if the match consumed no
-  input, or `some r` if its last read was at path `r` relative to the expression.
+* `last` identifies the action that consumed the last character of this match:
+  `some r` gives its path relative to the expression. An empty match reports `none`.
 
 For example, a match of `a · ε` reports `some (.left .here)`: matching `ε`
-leaves `a` as the last read. A group around `ε` reports `none` and still records
+leaves `a` as the last consuming action. A group around `ε` reports `none` and still records
 both capture writes. -/
 structure Hit (s : String) where
   stop : s.Pos
@@ -398,7 +445,7 @@ mark `m` and returns the attempts in order of preference.
 
 A surrounding loop needs two things that `tree` alone cannot provide. It must
 be able to tell the body about an earlier iteration, and each successful branch
-must tell it where that branch read its last character. The argument `m` and
+must tell it which action consumed the last character. The argument `m` and
 the `Hit` at each successful leaf supply these two pieces of information. -/
 abbrev Meaning (s : String) := s.Pos → Mark → Tree (Hit s)
 
@@ -420,8 +467,8 @@ already accepted at least one iteration. We can stop with the accumulated match
 
 On calls from `eval` and the recursive calls below, `body` is the meaning of
 the repeated expression. `x.stop` is where the last accepted iteration ended,
-and `x.last` describes the last read of that iteration. `x.writes` contains the
-writes of **all** iterations accepted so far in this invocation of the loop.
+and `x.last` identifies its last consuming action, if any. `x.writes` contains the
+capture updates of **all** iterations accepted so far in this invocation of the loop.
 
 We have reached the repeat-or-stop choice without having made it yet at `x.stop`
 on this branch. This is why stopping with `.done x` is always available. Choosing
@@ -436,33 +483,33 @@ empty iteration without ever evaluating `ε` a second time on that branch.
 
 If `x.last = some r`, we started the body at an earlier position. We may try it
 again at `x.stop`, passing `some r` so that the body can check for actions it
-performed here after its last read.
+performed here after consuming the last character of the previous iteration.
 
 ## Can we accept a successful body match?
 
-For `(a | ε)+` on `a`, suppose the first iteration read `a`. At the end of the
-input the body can still match `ε`. But accepting that match would bring us back
-to the choice we just made to repeat, at exactly the same position. We replace
-that success with `.fail`. We can still stop with the original match of `a`.
+For `(a | ε)+` on `a`, suppose the first iteration consumed `a`. At the end of
+the input we choose to repeat. The body can still match `ε`, but accepting it
+would require the loop to choose again at the end of the input. We replace that
+success with `.fail`. The option of stopping after `a` remains available.
 
 A match `y` that advances the input makes the choice available again. Append
-`y.writes` to the accumulated writes and continue from `y.stop` with `y.last`.
+`y.writes` to the accumulated capture updates and continue from `y.stop` with `y.last`.
 The same condition `x.stop < y.stop` that permits this next choice also ensures
-that each recursive call has less input left to read. -/
+that each recursive call has less input left to consume. -/
 def evalLoopTail (g : Bool) (body : Meaning s) (x : Hit s) : Tree (Hit s) :=
   let again := match x.last with
     -- The first iteration started and ended here. Starting the body again
     -- would repeat its first action, so we fail without calling `body`.
     | none => Tree.fail
     -- The last iteration started earlier. Retry from the beginning of the
-    -- body, using `r` to check the actions that followed its last read.
+    -- body, using `r` to check actions after its last consuming action.
     | some r => (body x.stop (some r)).bind fun y =>
       -- We chose to repeat at `x.stop`. If `y` ends there too, accepting it
       -- would make us choose again at the same position. Reject just that leaf.
       -- Advancing also leaves less input for the recursive call.
       if _h : x.stop < y.stop then
-        -- The next retry depends on the last read of `y`, but the eventual
-        -- match must include the writes of every accepted iteration.
+        -- Only `y.last` matters for the next retry, but we keep the capture
+        -- updates of every accepted iteration.
         evalLoopTail g body { y with writes := x.writes ++ y.writes }
       else .fail
   -- Even if every attempt to repeat fails, we can still stop with `x`.
@@ -470,13 +517,13 @@ def evalLoopTail (g : Bool) (body : Meaning s) (x : Hit s) : Tree (Hit s) :=
 termination_by x.stop
 decreasing_by exact _h
 
-/-- `atom ok p m` tries to read one character at `p`. It fails at the end of
+/-- `atom ok p m` tries to consume one character at `p`. It fails at the end of
 the input or if the character fails `ok`. Otherwise it advances one character,
-records no capture writes, and reports `some .here` as the last read.
+leaves the capture slots unchanged, and reports `some .here`.
 
-Why can we ignore `m`? In `a*` on `aa`, the first read brings us to the second
-`a` with mark `some .here`. The read itself took place at the first `a`. Testing
-the second one performs the same action at a new position, which the rule allows. -/
+Why can we ignore `m`? In `a*` on `aa`, consuming the first `a` brings us to
+the second with mark `some .here`. The marked action occurred at the first `a`.
+Testing the second performs the same action at a new position, which the rule allows. -/
 def atom (ok : Char → Bool) : Meaning s := fun p _ =>
   if h : p ≠ s.endPos then
     if ok (p.get h) then .done ⟨p.next h, [], some .here⟩ else .fail
@@ -493,15 +540,15 @@ eval : Expr → s.Pos → Mark → Tree (Hit s)
 ## What the caller supplies
 
 Start at the beginning of `e` on every call. With `none`, try it from scratch.
-With `some r`, an earlier match of this occurrence ended at `p` and read its
-last character at `r` inside `e`. As we descend through `e`, use `r` to decide
+With `some r`, an earlier match of this occurrence ended at `p`. The action at
+`r` consumed its last character. As we descend through `e`, use `r` to decide
 which actions we would repeat at `p`. The path tells us what to check, not
 where to resume matching.
 
 On calls reachable from `tree`, the caller has already rejected any attempt
 to repeat the entry action itself. It also supplies a path only when it fits
 `e`. The type alone permits `eval .epsilon p (some .here)`, for example, but
-`ε` could never have read a character.
+`ε` could never have consumed a character.
 
 ## What a successful branch tells the caller
 
@@ -511,61 +558,61 @@ To decide what we may try next, consider whether this branch moved past `p`:
 * **It stayed at `p`.** Then `x.stop = p` and `x.last = none`. We already
   entered `e` here, so we cannot enter it again at `p` on this branch. All
   restrictions outside `e` still apply. In `l · r`, for instance, if `l`
-  matches without reading, we must still check what the previous iteration
+  matches without advancing, we must still check what the previous iteration
   did in `r` before trying it.
-* **It advanced.** Then `p < x.stop` and `x.last = some r` for the last read
+* **It advanced.** Then `p < x.stop` and `x.last = some r` for the last consuming action
   of this match. A later retry of `e` at `x.stop` can use that path. Actions
   outside `e` that preceded this call took place at earlier positions, so none
   of them can prevent the caller from continuing here. In `l · r`, once `l`
-  has read a character, we can try `r` from scratch.
+  has advanced, we can try `r` from scratch.
 
 These are the only two cases. Different successes in the same tree can give
 different answers: `Tree.bind` applies the continuation to each one separately. -/
 def eval : Expr → Meaning s
   | .empty => fun _ _ => .fail
-  -- Neither ε nor an anchor reads a character, so neither can inherit a
-  -- last-read path. Once the caller lets us try an anchor, only its test
-  -- can fail. Both forms leave the input position unchanged on success.
+  -- Neither ε nor an anchor consumes input, so neither can inherit a path.
+  -- An anchor may inspect the input, but once the caller lets us try it,
+  -- only the test can fail. Both forms leave the position unchanged.
   | .epsilon => fun p _ => .done ⟨p, [], none⟩
   | .anchor a => fun p _ => if a.test p then .done ⟨p, [], none⟩ else .fail
   | .char c => atom (· == c)
   | .classes cs => atom (fun c => decide (c ∈ cs))
-  -- We chose an arm before the previous last read, so we may choose again
-  -- at `p`. Only the arm we took can inherit a path. In `V` above, a read
-  -- in the left arm therefore leaves the copy of `R` on the right fresh.
+  -- We chose an arm before consuming the last character, so we may choose
+  -- again at `p`. Only the arm we took inherits a path. In `V` above,
+  -- consuming `a` in the left arm leaves the right copy of `R` fresh.
   | .alternate a b => fun p m => .fork
-      -- A read in either arm needs one more path step when reported to the
-      -- parent. An empty match has no path to extend.
+      -- Prefix the path to the consuming action with the chosen arm.
+      -- An empty match has no path to extend.
       ((eval a p (lhs m)).bind fun x => .done { x with last := x.last.map .left })
       ((eval b p (rhs m)).bind fun x => .done { x with last := x.last.map .right })
-  -- Start with `a`. If the previous last read was in `b`, we finished
-  -- `a` before that read, so `lhs m` lets us try `a` from scratch.
+  -- If `b` consumed the last character, we finished `a` at an earlier
+  -- position, so `lhs m` lets us try `a` from scratch.
   | .concat a b => fun p m =>
       (eval a p (lhs m)).bind fun x =>
-        -- Can we start `b`? If the previous last read was in `a`, we must
-        -- have matched `b` without reading at `p`. If `a` leaves us at `p`
+        -- Can we start `b`? If `a` consumed the previous match's last character, we must
+        -- have matched `b` without advancing. If `a` leaves us at `p`
         -- this time, starting `b` would repeat its first action.
         -- For example, after `(a | ε) · $` matches the final `a`, a retry
         -- via `ε` fails here even though `$` would still hold.
         if x.stop = p ∧ (lhs m).isSome then .fail else
-        -- If `a` read nothing, any earlier restrictions inside `b` still
+        -- If `a` consumed nothing, any earlier restrictions inside `b` still
         -- apply. Recover them from `m`: `x.last` only describes `a` this
         -- time. If `a` advanced, we can start `b` from scratch.
         (eval b x.stop (if x.stop = p then rhs m else none)).bind fun y =>
-          -- A read in `b` follows every read in `a`. Otherwise keep the
-          -- last read in `a`, as in `a · ε`. Keep both write lists
-          -- in order, even when one operand matched without reading.
+          -- If `b` consumed input, it consumed the last character. Otherwise
+          -- keep the path from `a`, as in `a · ε`. Preserve both lists of
+          -- capture updates in order, even if one match was empty.
           .done ⟨y.stop, x.writes ++ y.writes, y.last.map .right <|> x.last.map .left⟩
-  -- We opened the group before the previous last read, so we may open it
+  -- We opened the group before consuming the last character, so we may open it
   -- again at `p`. The path already describes the body: there is only one child.
   | .group tag a => fun p m =>
       (eval a p m).bind fun x =>
         -- Can we close the group? With a mark, we already closed it at
-        -- `p` after the last read. In `group 1 (a | ε)`, for example,
+        -- `p` after consuming the last character. In `group 1 (a | ε)`,
         -- the `ε` arm can match on a retry after `a`, but closing here
-        -- would repeat that action. A read moves us past the old close.
+        -- would repeat the close. Consuming input would let us close again.
         if x.stop = p ∧ m.isSome then .fail else
-        -- Record the opening before the body's writes and the close
+        -- Record the opening before the body's capture updates and the close
         -- after them. Writing a slot more than once is allowed.
         .done { x with writes := (2*tag,p) :: x.writes ++ [(2*tag+1,x.stop)] }
   | .loop req g a => fun p m =>
@@ -574,8 +621,8 @@ def eval : Expr → Meaning s
       -- made that choice to stop at `p`. Even choosing zero iterations now
       -- would repeat the choice, so neither branch is available.
       if !req && a.mustConsume && m.isSome then .fail else
-      -- Try the first iteration of this call. On re-entry, the body's last
-      -- read is also the loop's last read, so we pass the same path to `a`.
+      -- On re-entry, the last consuming action of the loop belongs to its
+      -- body. Pass the same path when trying the first iteration of this call.
       let take := (eval a p m).bind fun x =>
         -- Can we now choose whether to repeat? On a marked retry, we used
         -- that choice to stop at `p` last time. An empty body brings us
