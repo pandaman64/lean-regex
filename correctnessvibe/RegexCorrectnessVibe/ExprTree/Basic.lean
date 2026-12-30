@@ -12,11 +12,19 @@ Like `Expr.Captures`, we build a match from matches of the immediate subexpressi
 Where a derivation of `Expr.Captures` describes one success, our tree records the
 order in which to try alternatives, including failed branches and duplicate successes.
 
-The difficulty is deciding what we may try again when a loop repeats. Consuming
-a character advances the input position, so only what happened *after* that
-step can still restrict the next iteration. We remember **which action in the
-expression last advanced the input position**. The syntax tells us how to use
-that information without keeping a stack of frames or a set of visited locations.
+The main difficulty is repetition. To prevent a loop from matching the empty
+string indefinitely, we impose one rule: **along a single branch of the search,
+we may not perform the same syntactic action twice at the same input position.**
+
+Consuming a character advances the input position. We can therefore forget
+all actions performed at the old position, including the action that consumed
+the character. Only actions performed afterwards can restrict the next iteration.
+
+The key observation is that we need not record all those later actions. It
+suffices to remember **which action in the expression last advanced the input
+position**. Together with the syntax of the expression, this tells us which
+actions we may perform again without keeping an execution stack or a set of
+visited locations.
 
 ## Reading the tree
 
@@ -50,16 +58,11 @@ but may not count an empty match as one iteration. The mandatory first iteration
 of `+` may be empty.
 
 We target the repetition behavior of C++ RE2, Rust's `regex`, and Go's `regexp`.
-Instead of rejecting every empty optional iteration, we restrict what a loop
-can do again without advancing:
-
-**On any one branch of the search, each syntactic action may occur at most
-once at a given input position.**
-
-After consuming a character we can perform the same action again because we
-are at a new position. At a fork, both branches inherit the restrictions from
-their common prefix. Actions taken while exploring one branch impose no new
-restrictions on the other.
+Our rule allows an empty iteration as long as it does not repeat an action
+at the same input position. The restriction applies to each branch separately:
+at a fork, both branches inherit the restrictions from their common prefix,
+but actions taken while exploring one branch impose no new restrictions on
+the other.
 
 Consider the greedy pattern `()*`, where `()` captures the empty string.
 ECMAScript takes zero iterations and leaves the group unset. Here we can open
