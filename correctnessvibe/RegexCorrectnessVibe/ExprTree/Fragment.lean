@@ -67,7 +67,7 @@ structure Body (code : Array NFA.Node) (back : Nat) (meaning : Meaning s) where
   entry : Nat
   region : Region
   backOutside : ¬ region back
-  marked : ReadPath → List Nat → Prop
+  marked : ConsumePath → List Nat → Prop
   correct : ∀ (p : s.Pos) (seen : List Nat) (slots : Slots s) (m : Mark)
     (_v : Valid code seen),
     (match m with | none => Fresh region seen | some r => marked r seen) →
@@ -164,7 +164,7 @@ theorem run_eps {code : Array NFA.Node} {pc next : Nat} {p : s.Pos} {seen} {slot
     simpa [explore, fresh, nd] using explore_stable (pc := next) (slots := slots) h (Nat.le_refl _) nodup bounds
 
 
-def Post (I : Region) (entry : Nat) (marked : ReadPath → List Nat → Prop)
+def Post (I : Region) (entry : Nat) (marked : ConsumePath → List Nat → Prop)
     (p : s.Pos) (seen : List Nat) (x : Hit s) (after : List Nat) : Prop :=
   (x.stop = p ∧ x.last = none ∧ entry ∈ after ∧ Outside I seen after) ∨
   (p < x.stop ∧ ∃ r, x.last = some r ∧ marked r after ∧ Fresh (fun j => ¬ I j) after)

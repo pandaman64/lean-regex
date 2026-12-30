@@ -127,7 +127,7 @@ def stayBody {code : Array NFA.Node} {entry out : Nat} (ok : s.Pos → Bool)
         exact Or.inl ⟨rfl, rfl, by simp, outside_cons rfl⟩
       · simp [stayMeaning, h, Tree.bind]
 
-def readMarked (entry : Nat) (r : ReadPath) (seen : List Nat) : Prop :=
+def readMarked (entry : Nat) (r : ConsumePath) (seen : List Nat) : Prop :=
   r = .here ∧ entry ∉ seen
 
 def readBody {code : Array NFA.Node} {entry out : Nat} (ok : Char → Bool)
@@ -197,7 +197,7 @@ def Body.groupRegion {code close f} (body : Body (s := s) code close f) (start :
   fun j => j = start ∨ j = close ∨ body.region j
 
 def Body.groupMarked {code close f} (body : Body (s := s) code close f) (start : Nat)
-    (r : ReadPath) (seen : List Nat) : Prop := start ∉ seen ∧ body.marked r seen ∧ close ∈ seen
+    (r : ConsumePath) (seen : List Nat) : Prop := start ∉ seen ∧ body.marked r seen ∧ close ∈ seen
 
 /-- Opening and closing saves around a compiled group body. -/
 def Body.group {code : Array NFA.Node} {start close out tag : Nat} {e : Expr}
@@ -276,7 +276,7 @@ def Body.alternateRegion {code out} {f g : Meaning s} (a : Body code out f) (b :
     (entry : Nat) : Region := fun j => j = entry ∨ a.region j ∨ b.region j
 
 def Body.alternateMarked {code out} {f g : Meaning s} (a : Body code out f) (b : Body code out g)
-    (entry : Nat) (r : ReadPath) (seen : List Nat) : Prop :=
+    (entry : Nat) (r : ConsumePath) (seen : List Nat) : Prop :=
   entry ∉ seen ∧ match r with
   | .here => False
   | .left r => a.marked r seen ∧ Fresh b.region seen
@@ -287,8 +287,8 @@ private theorem fresh_agrees {I : Region} {u v : List Nat}
   fun j hj hi => h j ((he j hi).mpr hj) hi
 
 private theorem alternate_branch {code : Array NFA.Node} {out entry : Nat} {f : Meaning s}
-    (b : Body code out f) (I : Region) (marked : ReadPath → List Nat → Prop)
-    (tag : ReadPath → ReadPath) (entryIn : I entry) (entryOutside : ¬ b.region entry)
+    (b : Body code out f) (I : Region) (marked : ConsumePath → List Nat → Prop)
+    (tag : ConsumePath → ConsumePath) (entryIn : I entry) (entryOutside : ¬ b.region entry)
     (sub : ∀ j, b.region j → I j)
     (tagged : ∀ r after, b.marked r after → Fresh (fun j => ¬ b.region j) after →
       marked (tag r) after)
@@ -365,7 +365,7 @@ def Body.alternate {code : Array NFA.Node} {entry out : Nat} {e₁ e₂ : Expr}
     simp only [bind_assoc, Tree.bind]
     congr 1
     · refine alternate_branch a (a.alternateRegion b entry) (a.alternateMarked b entry)
-        ReadPath.left (Or.inl rfl) entryA (fun j hj => Or.inr (Or.inl hj))
+        ConsumePath.left (Or.inl rfl) entryA (fun j hj => Or.inr (Or.inl hj))
         (fun _ _ md clean => ⟨fun h => clean entry h entryA, md,
           fun j hj hb => clean j hj (fun ha => disjoint j ha hb)⟩) p seen slots _ vs ra K ?_
       intro x hx after va post
@@ -373,7 +373,7 @@ def Body.alternate {code : Array NFA.Node} {entry out : Nat} {e₁ e₂ : Expr}
       rw [eval, Tree.leaves, List.mem_append]
       exact Or.inl hx
     · refine alternate_branch b (a.alternateRegion b entry) (a.alternateMarked b entry)
-        ReadPath.right (Or.inl rfl) entryB (fun j hj => Or.inr (Or.inr hj))
+        ConsumePath.right (Or.inl rfl) entryB (fun j hj => Or.inr (Or.inr hj))
         (fun _ _ md clean => ⟨fun h => clean entry h entryB,
           (fun j hj ha => clean j hj (disjoint j ha)), md⟩) p seen slots _ vs rb K ?_
       intro x hx after va post

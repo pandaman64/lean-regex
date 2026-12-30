@@ -16,7 +16,7 @@ def Body.loopRegion {code back f} (b : Body (s := s) code back f) (entry : Nat) 
   fun j => j = entry ∨ j = back ∨ b.region j
 
 def Body.loopMarked {code back f} (b : Body (s := s) code back f) (entry : Nat)
-    (r : ReadPath) (seen : List Nat) : Prop := entry ∉ seen ∧ back ∈ seen ∧ b.marked r seen
+    (r : ConsumePath) (seen : List Nat) : Prop := entry ∉ seen ∧ back ∈ seen ∧ b.marked r seen
 
 def loopMeaning (f : Meaning s) (req g consuming : Bool) : Meaning s := fun p m =>
   if !req && consuming && m.isSome then .fail else
@@ -199,7 +199,7 @@ def catMeaning (f g : Meaning s) : Meaning s := fun p m =>
       (g x.stop (if x.stop = p then rhs m else none)).bind fun y => .done (catHit x y)
 
 def catMarked {code out} {f g : Meaning s} {b : Body (s := s) code out g} (a : Body code b.entry f)
-    (r : ReadPath) (hist : List Nat) : Prop :=
+    (r : ConsumePath) (hist : List Nat) : Prop :=
   match r with
   | .here => False
   | .left k => a.marked k hist ∧ b.entry ∈ hist

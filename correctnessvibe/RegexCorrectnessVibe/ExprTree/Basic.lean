@@ -231,7 +231,7 @@ We can lose information safely. In `a · (ε | ε)` we cannot tell which `ε`
 matched. Either way the choice itself is blocked, so we will never need to
 know which arm it took at this position.
 
-`ReadPath` records just the steps needed to find the read in the syntax:
+`ConsumePath` records just the steps needed to find the read in the syntax:
 `left` or `right` at each binary expression, and `here` at a character or
 character class. Groups and loops have just one child, so we know which way
 to go without recording a step. The path for `a` in both examples above is
@@ -338,8 +338,8 @@ For example, in `U = (a | ε) · (ε | b)` the path to `a` is `.left (.left .her
 first take the left operand of the concatenation, then the left alternative.
 Relative to `a | ε` the same read is `.left .here`. Wrapping `U` in a group or
 repeating it leaves the path unchanged, however many times we read that `a`. -/
-inductive ReadPath where
-  | here | left (r : ReadPath) | right (r : ReadPath)
+inductive ConsumePath where
+  | here | left (r : ConsumePath) | right (r : ConsumePath)
 
 /-- What a caller needs to tell `eval` about earlier matches of this occurrence
 when trying it at the current input position.
@@ -354,7 +354,7 @@ because we already matched it here. In `a | ε` the same mark leaves `ε` availa
 
 If starting the expression would itself repeat an action, the caller already
 knows the attempt must fail. It supplies `.fail` without passing a mark to `eval`. -/
-abbrev Mark := Option ReadPath
+abbrev Mark := Option ConsumePath
 
 /-- `lhs m` gives the left child its part of the parent's last-read path.
 For example, when entering `a | ε` on a retry of `(a | ε) · (ε | b)`, we remove
