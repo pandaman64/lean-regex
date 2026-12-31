@@ -76,7 +76,7 @@ public section
 
 /-- A capture derivation's endpoint occurs in a fresh evaluation, possibly with
 other capture writes. -/
-theorem captures_eval_has_endpoint {e : Expr} {p q : s.Pos} {c : CaptureGroups s}
+theorem mem_leaves_if_captures {e : Expr} {p q : s.Pos} {c : CaptureGroups s}
     (cap : e.Captures p q c) : ∃ x ∈ (eval e p none).leaves, x.stop = q := by
   induction e generalizing p q c with
   | empty => cases cap
@@ -150,7 +150,7 @@ theorem captures_eval_has_endpoint {e : Expr} {p q : s.Pos} {c : CaptureGroups s
 /-- A capture derivation's endpoint occurs in the raw ordered tree. -/
 theorem captures_tree_has_endpoint {e : Expr} {p q : s.Pos} {c : CaptureGroups s}
     (h : e.Captures p q c) : ∃ writes, (q, writes) ∈ (tree e p).leaves := by
-  obtain ⟨x, hx, rfl⟩ := captures_eval_has_endpoint h
+  obtain ⟨x, hx, rfl⟩ := mem_leaves_if_captures h
   exact ⟨x.writes, mem_bind_intro hx (by simp [Tree.leaves])⟩
 
 end
