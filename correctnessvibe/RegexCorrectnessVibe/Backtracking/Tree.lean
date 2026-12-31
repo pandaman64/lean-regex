@@ -73,17 +73,23 @@ theorem first_bind_done (t : Tree α) (f : α → β) :
     simp only [bind, first, il, ir]
     cases l.first <;> rfl
 
-theorem mem_leaves_of_first {t : Tree α} {x : α}
-    (h : t.first = some x) : x ∈ t.leaves := by
+theorem first_eq_getElem?_leaves_zero (t : Tree α) : t.first = t.leaves[0]? := by
+  rw [← List.head?_eq_getElem?]
   induction t with
-  | fail => cases h
-  | done a => simpa [Tree.first, Tree.leaves] using h.symm
-  | fork l r ihl ihr =>
-    simp only [Tree.first] at h
-    simp only [Tree.leaves, List.mem_append]
-    cases hl : l.first with
-    | none => exact Or.inr (ihr (by simpa [hl] using h))
-    | some a => exact Or.inl (ihl (by simpa [hl] using h))
+  | fail | done => rfl
+  | fork l r il ir =>
+    rw [first, leaves, List.head?_append, il, ir]
+    cases l.leaves.head? <;> rfl
+
+theorem mem_leaves_of_first {t : Tree α} {x : α}
+    (h : t.first = some x) : x ∈ t.leaves :=
+  List.mem_of_getElem? (t.first_eq_getElem?_leaves_zero.symm.trans h)
+
+theorem leaves_eq_nil_of_first_eq_none {t : Tree α} (h : t.first = none) : t.leaves = [] := by
+  rw [t.first_eq_getElem?_leaves_zero] at h
+  cases hs : t.leaves with
+  | nil => rfl
+  | cons x xs => simp [hs] at h
 
 end Tree
 

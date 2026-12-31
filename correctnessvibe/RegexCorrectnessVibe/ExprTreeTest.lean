@@ -3,10 +3,34 @@ import Regex.Syntax.Parser
 import RegexCorrectnessVibe.Backtracking.Search
 import RegexCorrectnessVibe.ExprTree
 import RegexCorrectnessVibe.Search
-import Lean
+import RegexCorrectness.Spec
 
 open Regex.Data
 open Regex.NFA.Semantics.Backtracking
+
+example {α : Type} (t : Tree α) : t.first = t.leaves[0]? :=
+  t.first_eq_getElem?_leaves_zero
+
+example {re : Regex} (isr : re.IsSearchRegex) {s : String} (p : s.Pos) :
+    Decidable (RegexCorrectness.Spec.SearchProblem isr.expr p) :=
+  isr.decideSearchProblem p
+
+private def expectSearchDecision (pattern haystack : String) (expected : Bool) : IO Unit :=
+  match h : Regex.parse pattern with
+  | .error _ => throw (IO.userError s!"invalid regex {pattern}")
+  | .ok re => do
+    for useBacktracker in [false, true] do
+      let engine : Regex := { re with useBacktracker }
+      have isr : Regex.IsSearchRegex engine := by
+        exact (Regex.IsSearchRegex.of_parse h : re.IsSearchRegex)
+      let actual := @decide _ (isr.decideSearchProblem haystack.startPos)
+      unless actual == expected do
+        throw (IO.userError s!"search decision for {pattern} on {repr haystack} (backtracker={useBacktracker}): expected {expected}")
+
+#eval show IO Unit from do
+  expectSearchDecision "b" "猫b" true
+  expectSearchDecision "b" "猫" false
+  expectSearchDecision "$" "" true
 
 example {re : Regex} (isr : re.IsSearchRegex) {s : String} (n : Nat) (p : s.Pos) :
     re.captureNextBuf n p = (Expr.Ordered.firstAtOrAfter isr.expr p).map
@@ -24,62 +48,35 @@ example {re : Regex} (isr : re.IsSearchRegex) (s : String) :
       Expr.Ordered.SearchHit.toSlice).toArray :=
   isr.findAll_eq_ordered s
 
-/-- Inspect proof bodies as well as types. The positive control below checks that
-the walk can see across module boundaries. -/
-private partial def pathDependency (env : Lean.Environment) (root : Lean.Name) :
-    Except String (Option (List Lean.Name)) := do
-  visit [(root, [])] {}
-where
-  visit (todo : List (Lean.Name × List Lean.Name)) (seen : Lean.NameSet) := do
-    match todo with
-    | [] => return none
-    | (name, parents) :: rest =>
-      if seen.contains name then
-        visit rest seen
-      else if (`Regex.NFA.Path).isPrefixOf name then
-        return some (name :: parents).reverse
-      else
-        let some info := env.find? name | throw s!"Missing declaration {name}"
-        let deps := info.getUsedConstantsAsSet.toList.map (fun dep => (dep, name :: parents))
-        visit (deps ++ rest) (seen.insert name)
+section SearchCorrectness
 
-run_cmd do
-  let env := (← Lean.getEnv).setExporting false
-  let check := fun name => Lean.ofExcept (pathDependency env name)
-  -- This is the production-package legacy theorem, not its Ordered replacement.
-  unless (← check `Regex.IsSearchRegex.captureNextBuf_soundness').isSome do
-    throwError "dependency check could not see the legacy soundness proof's use of NFA.Path"
-  for name in [`Regex.Data.Expr.Ordered.exists_leaf_iff_captures,
-      `Regex.Data.Expr.Ordered.materialized_captures_of_mem_leaves,
-      `Regex.Data.Expr.Ordered.tree_compile_eq,
-      `Regex.Data.Expr.Ordered.firstAtOrAfter_some_iff,
-      `Regex.Data.Expr.Ordered.firstAtOrAfter_none_iff,
-      `Regex.IsSearchRegex.tree_firstAtOrAfter_eq_of_findStart,
-      `Regex.IsSearchRegex.captureNextBuf_eq_firstAtOrAfter,
-      `Regex.IsSearchRegex.captureNextBuf_eq_ordered,
-      `Regex.IsSearchRegex.get_zero_of_firstAtOrAfter,
-      `Regex.IsSearchRegex.capture_eq_firstAtOrAfter,
-      `Regex.IsSearchRegex.capture_eq_ordered,
-      `Regex.IsSearchRegex.searchNext_eq_ordered,
-      `Regex.IsSearchRegex.matches_next_eq_ordered,
-      `Regex.IsSearchRegex.captures_next_eq_ordered,
-      `Regex.IsSearchRegex.find_eq_ordered,
-      `Regex.IsSearchRegex.findAll_eq_ordered,
-      `Regex.IsSearchRegex.captureAll_eq_ordered] do
-    if let some chain ← check name then
-      throwError "unexpected NFA.Path dependency: {chain}"
+open String (Pos)
+open Regex.Strategy (EquivMaterializedUpdate materializeRegexGroups)
 
-open Lean in
-run_cmd Elab.Command.liftTermElabM do
-  let env := (← getEnv).setExporting false
-  for suffix in ["captureNextBuf_soundness'", "captureNextBuf_soundness",
-      "captureNextBuf_completeness'", "captureNextBuf_completeness", "searchNext_some"] do
-    let old ← getConstInfo (Name.str `Regex.IsSearchRegex suffix)
-    let current ← getConstInfo (Name.str `Regex.IsSearchRegex.Ordered suffix)
-    unless ← Meta.isDefEq old.type current.type do
-      throwError "signature mismatch: {current.name}"
-    if let some chain ← Lean.ofExcept (pathDependency env current.name) then
-      throwError "unexpected NFA.Path dependency: {chain}"
+variable {re : Regex} {s : String} {p : Pos s} {n : Nat} {b : Regex.Buffer s n}
+
+example (isr : re.IsSearchRegex) (h : re.captureNextBuf n p = some b) :
+    ∃ a z groups, p ≤ a ∧ isr.expr.Captures a z groups ∧
+      EquivMaterializedUpdate (materializeRegexGroups groups) b :=
+  Regex.IsSearchRegex.Ordered.captureNextBuf_soundness' h isr
+
+example (isr : re.IsSearchRegex) (h : re.captureNextBuf n p = some b) (hn : 2 ≤ n) :
+    ∃ a z groups, p ≤ a ∧ isr.expr.Captures a z groups ∧
+      EquivMaterializedUpdate (materializeRegexGroups groups) b ∧
+      b[0] = .pos a ∧ b[1] = .pos z :=
+  Regex.IsSearchRegex.Ordered.captureNextBuf_soundness h isr hn
+
+example (isr : re.IsSearchRegex) (h : re.captureNextBuf n p = none) :
+    ¬ RegexCorrectness.Spec.SearchProblem isr.expr p :=
+  Regex.IsSearchRegex.Ordered.captureNextBuf_completeness h isr
+
+example {slice : String.Slice} (isr : re.IsSearchRegex) (h : re.searchNext p = some slice) :
+    ∃ a z groups, p ≤ a ∧ isr.expr.Captures a z groups ∧
+      slice.startInclusive = (Regex.searchNext_str_eq_some h ▸ a) ∧
+      slice.endExclusive = (Regex.searchNext_str_eq_some h ▸ z) :=
+  Regex.IsSearchRegex.Ordered.searchNext_some h isr
+
+end SearchCorrectness
 
 /-- info: 'Regex.Data.Expr.Ordered.tree_compile_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in

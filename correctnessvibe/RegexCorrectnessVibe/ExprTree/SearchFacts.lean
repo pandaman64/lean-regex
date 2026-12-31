@@ -61,25 +61,13 @@ theorem firstAtOrAfter_some {s : String} {e : Expr} {p a : Pos s} {result : Resu
   obtain ⟨le, first, _⟩ := firstAtOrAfter_some_iff.mp hit
   exact ⟨le, first⟩
 
-private theorem no_leaf_of_first_none {α : Type} {t : Tree α} (h : t.first = none)
-    {r : α} : r ∉ t.leaves := by
-  induction t with
-  | fail => simp [Tree.leaves]
-  | done => cases h
-  | fork l r ihl ihr =>
-    cases hl : l.first with
-    | none =>
-      have hr : r.first = none := by simpa [Tree.first, hl] using h
-      simp [Tree.leaves, ihl hl, ihr hr]
-    | some x => simp [Tree.first, hl] at h
-
 /-- An anchored Expr search fails exactly when there is no capture derivation. -/
 private theorem first_none_iff {s : String} {e : Expr} {p : Pos s} :
     (tree e p).first = none ↔ ¬ ∃ q groups, e.Captures p q groups := by
   constructor
   · rintro miss ⟨q, groups, cap⟩
     obtain ⟨writes, leaf⟩ := exists_leaf_iff_captures.mpr ⟨groups, cap⟩
-    exact no_leaf_of_first_none miss leaf
+    simp [Tree.leaves_eq_nil_of_first_eq_none miss] at leaf
   · intro miss
     cases hit : (tree e p).first with
     | none => rfl

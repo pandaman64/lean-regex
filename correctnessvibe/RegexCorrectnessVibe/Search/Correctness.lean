@@ -2,6 +2,7 @@ module
 
 public import RegexCorrectnessVibe.Search.Capture
 public import RegexCorrectnessVibe.ExprTree.SearchFacts
+public import RegexCorrectness.Spec
 import RegexCorrectnessVibe.ExprTree.Materialize
 import all Regex.Regex.Basic
 import all RegexCorrectness.Regex.Basic
@@ -60,11 +61,6 @@ theorem captureNextBuf_completeness (h : re.captureNextBuf bufferSize pos = .non
   rw [isr.captureNextBuf_eq_ordered, Option.map_eq_none_iff] at h
   exact Expr.Ordered.firstAtOrAfter_none_iff.mp h
 
-theorem captureNextBuf_completeness' (h : re.captureNextBuf bufferSize pos = .none)
-    (isr : IsSearchRegex re) (pos' pos'' : Pos s) (groups : Data.CaptureGroups s)
-    (le : pos ≤ pos') (c : isr.expr.Captures pos' pos'' groups) : False :=
-  captureNextBuf_completeness h isr ⟨pos', pos'', groups, le, c⟩
-
 /-- A returned slice has the endpoints of a capture derivation. -/
 theorem searchNext_some {slice} (h : re.searchNext pos = .some slice) (isr : IsSearchRegex re) :
     ∃ pos' pos'' groups,
@@ -81,5 +77,18 @@ theorem searchNext_some {slice} (h : re.searchNext pos = .some slice) (isr : IsS
     exact ⟨a, b, groups, le, cap, by grind, by grind⟩
 
 end Regex.IsSearchRegex.Ordered
+
+namespace Regex.IsSearchRegex
+
+/-- Decide whether a match exists at or after `pos`, without storing any capture slots. -/
+def decideSearchProblem {s : String} {re : Regex} (isr : IsSearchRegex re) (pos : Pos s) :
+    Decidable (RegexCorrectness.Spec.SearchProblem isr.expr pos) :=
+  match h : re.captureNextBuf 0 pos with
+  | some _ => .isTrue <| by
+    obtain ⟨a, b, groups, le, cap, _⟩ := Ordered.captureNextBuf_soundness' h isr
+    exact ⟨a, b, groups, le, cap⟩
+  | none => .isFalse (Ordered.captureNextBuf_completeness h isr)
+
+end Regex.IsSearchRegex
 
 end
