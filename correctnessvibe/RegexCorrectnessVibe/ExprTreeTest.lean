@@ -63,6 +63,18 @@ run_cmd do
     if let some chain ← check name then
       throwError "unexpected NFA.Path dependency: {chain}"
 
+open Lean in
+run_cmd Elab.Command.liftTermElabM do
+  let env := (← getEnv).setExporting false
+  for suffix in ["captureNextBuf_soundness'", "captureNextBuf_soundness",
+      "captureNextBuf_completeness'", "captureNextBuf_completeness", "searchNext_some"] do
+    let old ← getConstInfo (Name.str `Regex.IsSearchRegex suffix)
+    let current ← getConstInfo (Name.str `Regex.IsSearchRegex.Ordered suffix)
+    unless ← Meta.isDefEq old.type current.type do
+      throwError "signature mismatch: {current.name}"
+    if let some chain ← Lean.ofExcept (pathDependency env current.name) then
+      throwError "unexpected NFA.Path dependency: {chain}"
+
 /-- info: 'Regex.Data.Expr.Ordered.tree_compile_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms Regex.Data.Expr.Ordered.tree_compile_eq

@@ -1,8 +1,8 @@
 module
 
 public import RegexCorrectnessVibe.ExprTree.Search
-import all RegexCorrectnessVibe.ExprTree.Search
 public import Regex.Data.String
+import RegexCorrectnessVibe.ExprTree.SearchFacts
 import RegexCorrectnessVibe.ExprTree.Captures
 import RegexCorrectnessVibe.Backtracking.Tree
 
@@ -24,25 +24,13 @@ structure SearchHit (s : String) where
 
 def SearchHit.toSlice (h : SearchHit s) : Slice := ⟨s, h.start, h.stop, h.le⟩
 
-private theorem firstAtOrAfter_leaf {e : Expr} {p a b : Pos s} {writes : List (Nat × Pos s)}
-    (h : firstAtOrAfter e p = some (a, b, writes)) :
-    (b, writes) ∈ (tree e a).leaves := by
-  rw [firstAtOrAfter] at h
-  split at h
-  · rename_i r hr
-    cases h
-    exact Tree.mem_leaves_of_first hr
-  · split at h
-    · contradiction
-    · exact firstAtOrAfter_leaf h
-termination_by p
-
 def firstHit (e : Expr) (p : Pos s) : Option (SearchHit s) :=
   match h : firstAtOrAfter e p with
   | none => none
   | some (a, b, writes) =>
     some ⟨a, b, writes, by
-      obtain ⟨_, cap, _⟩ := captures_of_mem_leaves (firstAtOrAfter_leaf h)
+      have leaf := Tree.mem_leaves_of_first (firstAtOrAfter_some h).2
+      obtain ⟨_, cap, _⟩ := captures_of_mem_leaves leaf
       exact cap.le⟩
 
 theorem firstHit_project (e : Expr) (p : Pos s) :
