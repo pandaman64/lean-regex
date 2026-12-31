@@ -400,10 +400,6 @@ As described in “Giving each expression a richer meaning”, `Mark` carries a 
 into a match and each successful `Hit` can report a new path. -/
 abbrev Meaning (s : String) := s.Pos → Mark → Tree (Hit s)
 
-/-- `choice g a b` orders the iteration `a` and the exit `b`. A greedy loop tries
-`a` first; a lazy loop tries `b` first. Both remain in the tree. -/
-def choice (g : Bool) (a b : Tree (Hit s)) := if g then Tree.fork a b else Tree.fork b a
-
 /-- `evalLoopTail g body x` offers another iteration or stops with `x`, in the
 order specified by `g`. See “Continuing a loop” in the module documentation.
 
@@ -432,7 +428,7 @@ def evalLoopTail (g : Bool) (body : Meaning s) (x : Hit s) : Tree (Hit s) :=
         evalLoopTail g body { y with writes := x.writes ++ y.writes }
       else .fail
   -- Even if every attempt to repeat fails, we can still stop with `x`.
-  choice g again (.done x)
+  Tree.choice g again (.done x)
 termination_by x.stop
 decreasing_by exact _h
 
@@ -522,7 +518,7 @@ def eval : Expr → Meaning s
       -- A plus must take the body. A star can also stop without entering
       -- it. When the initial choice is separate, this exit is available
       -- even if `take` fails at the repeat-or-stop choice above.
-      if req then take else choice g take (.done ⟨p, [], none⟩)
+      if req then take else Tree.choice g take (.done ⟨p, [], none⟩)
 
 /-- `tree e p` starts `eval` at exactly `p` with no inherited restrictions.
 `Tree.bind` drops `Hit.last` at each success while preserving the order of
