@@ -148,7 +148,7 @@ theorem mem_leaves_if_captures {e : Expr} {p q : s.Pos} {c : CaptureGroups s}
         · exact take
 
 /-- A capture derivation's endpoint occurs in the raw ordered tree. -/
-theorem captures_tree_has_endpoint {e : Expr} {p q : s.Pos} {c : CaptureGroups s}
+theorem mem_tree_leaves_if_captures {e : Expr} {p q : s.Pos} {c : CaptureGroups s}
     (h : e.Captures p q c) : ∃ writes, (q, writes) ∈ (tree e p).leaves := by
   obtain ⟨x, hx, rfl⟩ := mem_leaves_if_captures h
   exact ⟨x.writes, mem_bind_intro hx (by simp [Tree.leaves])⟩

@@ -15,6 +15,6 @@ theorem exists_leaf_iff_captures {s : String} {e : Expr} {p q : s.Pos} :
     obtain ⟨groups, cap, _⟩ := captures_of_mem_leaves hit
     exact ⟨groups, cap⟩
   · rintro ⟨groups, cap⟩
-    exact captures_tree_has_endpoint cap
+    exact mem_tree_leaves_if_captures cap
 
 end Regex.Data.Expr.Ordered
