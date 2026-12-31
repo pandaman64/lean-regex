@@ -46,7 +46,8 @@ private theorem lhs_map_right (m : Mark) : lhs (m.map .right) = none := by cases
 
 private theorem rhs_map_left (m : Mark) : rhs (m.map .left) = none := by cases m <;> rfl
 
-private theorem replay_of_no_fusion {e : Expr} {p : s.Pos} {x y : Hit s}
+/-- If two fresh matches cannot fuse, replay keeps the second hit unchanged. -/
+theorem replay_of_no_fusion {e : Expr} {p : s.Pos} {x y : Hit s}
     (hx : x ∈ (eval e p none).leaves) (hy : y ∈ (eval e x.stop none).leaves) :
     (¬ ∃ c, e.Captures p y.stop c) → y ∈ (eval e x.stop x.last).leaves := by
   intro noFusion
@@ -134,15 +135,5 @@ private theorem replay_of_no_fusion {e : Expr} {p : s.Pos} {x y : Hit s}
     obtain ⟨_, hcx⟩ := capture_exists hx
     obtain ⟨_, hcy⟩ := capture_exists hy
     exact (noFusion (append_optional hcx (to_optional hcy))).elim
-
-/-- Two fresh matches in succession either have an ordinary capture derivation
-to the second endpoint or preserve the second hit when replayed with the first mark. -/
-theorem fuse_or_replay {e : Expr} {p : s.Pos} {x y : Hit s}
-    (hx : x ∈ (eval e p none).leaves) (hy : y ∈ (eval e x.stop none).leaves) :
-    (∃ c, e.Captures p y.stop c) ∨ y ∈ (eval e x.stop x.last).leaves := by
-  classical
-  by_cases h : ∃ c, e.Captures p y.stop c
-  · exact .inl h
-  · exact .inr (replay_of_no_fusion hx hy h)
 
 end Regex.Data.Expr.Ordered

@@ -55,7 +55,7 @@ private theorem shortestLoopTail {e : Expr} (ih : FreshComplete s e) (g : Bool)
         omega
       have advance : x.stop < y.stop :=
         Std.lt_iff_le_and_ne.mpr ⟨cap.le, fun eq => noFusion ⟨_, eq ▸ head⟩⟩
-      have replay := (fuse_or_replay hx hy).resolve_left noFusion
+      have replay := replay_of_no_fusion hx hy noFusion
       have shorter (k : Nat) (h : Chain e (k + 1) x.stop q) : n ≤ k := by
         exact Nat.le_of_succ_le_succ (shortest (k + 1) (.cons head h))
       obtain ⟨z, hz, hstop⟩ := next hy cap rest shorter (acc ++ y.writes)

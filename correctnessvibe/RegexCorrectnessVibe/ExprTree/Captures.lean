@@ -121,23 +121,23 @@ private theorem soundWithMark (e : Expr) : SoundWithMark (s := s) e (eval e) := 
     cases y.last <;> cases x.last <;> simp
   | loop req g a ih =>
     intro p m z h
-    simp only [eval] at h
-    split at h
-    · simp [Tree.leaves] at h
-    split at h
-    · obtain ⟨x, hx, hz⟩ := Tree.mem_bind_iff.mp h
+    have takeSound (take : z ∈ ((eval a p m).bind fun x =>
+        if x.stop = p ∧ m.isSome then .fail else evalLoopTail g (eval a) x).leaves) :
+        ∃ c, (.loop req g a : Expr).Captures p z.stop c ∧ z.writes = c.writes ∧
+          (z.last = none ↔ z.stop = p) := by
+      obtain ⟨x, hx, hz⟩ := Tree.mem_bind_iff.mp take
       split at hz
       · simp [Tree.leaves] at hz
       obtain ⟨c, hc, w, mc⟩ := ih _ _ _ hx
       obtain ⟨d, hd, v, md⟩ := tailSoundWithMark ih g x z hc.le mc hz
       exact ⟨_, .loopConcat hc hd, by simpa [CaptureGroups.writes, w] using v, md⟩
+    simp only [eval] at h
+    split at h
+    · simp [Tree.leaves] at h
+    split at h
+    · exact takeSound h
     · rcases Tree.mem_choice_iff.mp h with h | h
-      · obtain ⟨x, hx, hz⟩ := Tree.mem_bind_iff.mp h
-        split at hz
-        · simp [Tree.leaves] at hz
-        obtain ⟨c, hc, w, mc⟩ := ih _ _ _ hx
-        obtain ⟨d, hd, v, md⟩ := tailSoundWithMark ih g x z hc.le mc hz
-        exact ⟨_, .loopConcat hc hd, by simpa [CaptureGroups.writes, w] using v, md⟩
+      · exact takeSound h
       · simp [Tree.leaves] at h
         subst z; cases req
         · exact ⟨_, .loopEpsilon, rfl, by simp⟩
