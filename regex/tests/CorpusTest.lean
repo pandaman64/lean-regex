@@ -53,14 +53,20 @@ def decodeSpans (vs : Array Value) : EDecodeM (Array (Option Span)) :=
     | .array _ #[] => pure .none
     | _ => DecodeToml.decode v |>.map .some
 
+/-- A match is either a simple span `[5, 12]` or capture spans `[[5, 10], [], [9, 10]]`.
+
+Shape inspection keeps the `EDecodeM` error log empty on the successful path. Lake 4.37
+`decodeArray` treats leftover log entries as a failed decode, and `try`/`catch` leaves those
+entries in place. -/
 def decodeMatch (v : Value) : EDecodeM Match := do
   match v with
   | .array _ spans =>
-    try
-      -- Try simple span format: [5, 12]
+    match spans with
+    | #[.integer _ _, .integer _ _] =>
+      -- Simple span format: [5, 12]
       let span : Span ← DecodeToml.decode v
       return { id := 0, spans := #[span] }
-    catch _ =>
+    | _ =>
       -- Capture group spans format: [[5, 10], [6, 8], [], [9, 10]]
       let spans ← decodeSpans spans
       return { id := 0, spans }
