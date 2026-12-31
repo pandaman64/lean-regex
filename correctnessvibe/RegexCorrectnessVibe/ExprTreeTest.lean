@@ -3,7 +3,6 @@ import Regex.Syntax.Parser
 import RegexCorrectnessVibe.Backtracking.Search
 import RegexCorrectnessVibe.ExprTree
 import RegexCorrectnessVibe.Search
-import RegexCorrectnessVibe.Backtracking.Path
 import Lean
 
 open Regex.Data
@@ -47,9 +46,16 @@ where
 run_cmd do
   let env := (← Lean.getEnv).setExporting false
   let check := fun name => Lean.ofExcept (pathDependency env name)
-  unless (← check `Regex.NFA.Semantics.Backtracking.firstAt_compile_captures_history).isSome do
-    throwError "dependency check could not see the legacy proof's use of NFA.Path"
-  for name in [`Regex.IsSearchRegex.captureNextBuf_eq_firstAtOrAfter,
+  -- This is the production-package legacy theorem, not its Ordered replacement.
+  unless (← check `Regex.IsSearchRegex.captureNextBuf_soundness').isSome do
+    throwError "dependency check could not see the legacy soundness proof's use of NFA.Path"
+  for name in [`Regex.Data.Expr.Ordered.exists_leaf_iff_captures,
+      `Regex.Data.Expr.Ordered.materialized_captures_of_mem_leaves,
+      `Regex.Data.Expr.Ordered.tree_compile_eq,
+      `Regex.Data.Expr.Ordered.firstAtOrAfter_some_iff,
+      `Regex.Data.Expr.Ordered.firstAtOrAfter_none_iff,
+      `Regex.IsSearchRegex.tree_firstAtOrAfter_eq_of_findStart,
+      `Regex.IsSearchRegex.captureNextBuf_eq_firstAtOrAfter,
       `Regex.IsSearchRegex.captureNextBuf_eq_ordered,
       `Regex.IsSearchRegex.get_zero_of_firstAtOrAfter,
       `Regex.IsSearchRegex.capture_eq_firstAtOrAfter,
