@@ -5,5 +5,6 @@ public import RegexCorrectnessVibe.ExprTree.Correctness
 public import RegexCorrectnessVibe.ExprTree.Endpoints
 public import RegexCorrectnessVibe.ExprTree.Materialize
 public import RegexCorrectnessVibe.ExprTree.Search
+public import RegexCorrectnessVibe.ExprTree.Iterator
 public import RegexCorrectnessVibe.ExprTree.Captures
 public import RegexCorrectnessVibe.ExprTree.Prefilter

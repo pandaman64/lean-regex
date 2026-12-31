@@ -20,6 +20,11 @@ example {re : Regex} (isr : re.IsSearchRegex) (s : String) :
         (historySlots writes)).toArray⟩) :=
   isr.capture_eq_ordered s
 
+example {re : Regex} (isr : re.IsSearchRegex) (s : String) :
+    re.findAll s = ((Expr.Ordered.all isr.expr s.startPosPlusOne).map
+      Expr.Ordered.SearchHit.toSlice).toArray :=
+  isr.findAll_eq_ordered s
+
 /-- Inspect proof bodies as well as types. The positive control below checks that
 the walk can see across module boundaries. -/
 private partial def pathDependency (env : Lean.Environment) (root : Lean.Name) :
@@ -48,7 +53,13 @@ run_cmd do
       `Regex.IsSearchRegex.captureNextBuf_eq_ordered,
       `Regex.IsSearchRegex.get_zero_of_firstAtOrAfter,
       `Regex.IsSearchRegex.capture_eq_firstAtOrAfter,
-      `Regex.IsSearchRegex.capture_eq_ordered] do
+      `Regex.IsSearchRegex.capture_eq_ordered,
+      `Regex.IsSearchRegex.searchNext_eq_ordered,
+      `Regex.IsSearchRegex.matches_next_eq_ordered,
+      `Regex.IsSearchRegex.captures_next_eq_ordered,
+      `Regex.IsSearchRegex.find_eq_ordered,
+      `Regex.IsSearchRegex.findAll_eq_ordered,
+      `Regex.IsSearchRegex.captureAll_eq_ordered] do
     if let some chain ← check name then
       throwError "unexpected NFA.Path dependency: {chain}"
 

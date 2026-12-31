@@ -123,6 +123,29 @@ private def expectPublicCapture (pattern hay : String)
   expectPublicCapture "(a)?" "" (some [some (0, 0), none])
   expectPublicCapture "(a*)" "" (some [some (0, 0), some (0, 0)])
 
+private def expectOrderedAll (pattern hay : String) (expected : Array (Nat × Nat)) : IO Unit := do
+  let .ok re := Regex.parse pattern | throw (IO.userError s!"invalid regex {pattern}")
+  let .ok e := Regex.Syntax.Parser.parse pattern | throw (IO.userError s!"invalid Expr {pattern}")
+  let hits := (Regex.Data.Expr.Ordered.all e hay.startPosPlusOne).toArray
+  let slices := hits.map Regex.Data.Expr.Ordered.SearchHit.toSlice
+  let spans := fun (ss : Array String.Slice) =>
+    ss.map fun slice => (slice.startInclusive.offset.byteIdx, slice.endExclusive.offset.byteIdx)
+  unless spans slices == expected do
+    throw (IO.userError s!"ordered iteration {pattern} on {repr hay}: expected {expected}, got {spans slices}")
+  for useBacktracker in [false, true] do
+    let engine := { re with useBacktracker }
+    let groups := hits.map (Regex.Data.Expr.Ordered.SearchHit.toCapturedGroups (re.maxTag + 1))
+    unless spans (engine.findAll hay) == expected && engine.captureAll hay == groups do
+      throw (IO.userError s!"public iteration {pattern} on {repr hay} (backtracker={useBacktracker}) disagrees with Expr")
+
+#eval show IO Unit from do
+  -- A zero-width match beyond the search cursor is returned again at that cursor.
+  expectOrderedAll "($)" "猫" #[(3, 3), (3, 3)]
+  expectOrderedAll "($)" "" #[(0, 0)]
+  expectOrderedAll "(a*)" "ba" #[(0, 0), (1, 2), (2, 2)]
+  expectOrderedAll "(a)|(猫)" "猫a" #[(0, 3), (3, 4)]
+  expectOrderedAll "(b)" "猫" #[]
+
 -- The scan begins inside the haystack, but a word boundary still sees its left context.
 #eval show IO Unit from do
   let hay := "éxa a"
