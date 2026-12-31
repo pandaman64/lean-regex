@@ -94,6 +94,16 @@ theorem materialized_captures_of_mem_leaves {s : String} {e : Expr} {p q : Pos s
   obtain ⟨g, cap, eq⟩ := captures_of_mem_leaves hit
   exact ⟨g, cap, eq ▸ captures_writes_materialize cap disj⟩
 
+/-- The outer group of a search expression records the endpoints of each leaf. -/
+theorem group_zero_of_mem_leaves {s : String} {e : Expr} {p q : Pos s}
+    {writes : List (Nat × Pos s)} (disj : (Expr.group 0 e).Disjoint)
+    (hit : (q, writes) ∈ (tree (.group 0 e) p).leaves) :
+    p ≤ q ∧ historySlots writes 0 = some p ∧ historySlots writes 1 = some q := by
+  obtain ⟨_, cap, project⟩ := materialized_captures_of_mem_leaves disj hit
+  refine ⟨cap.le, ?_⟩
+  cases cap
+  simpa [materializeRegexGroups] using project 0
+
 end Regex.Data.Expr.Ordered
 
 end

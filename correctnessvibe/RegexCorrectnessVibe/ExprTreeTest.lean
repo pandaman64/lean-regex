@@ -2,9 +2,81 @@ import Regex
 import Regex.Syntax.Parser
 import RegexCorrectnessVibe.Backtracking.Search
 import RegexCorrectnessVibe.ExprTree
+import RegexCorrectnessVibe.Search
+import RegexCorrectness.Spec
 
 open Regex.Data
 open Regex.NFA.Semantics.Backtracking
+
+example {α : Type} (t : Tree α) : t.first = t.leaves[0]? :=
+  t.first_eq_getElem?_leaves_zero
+
+example {re : Regex} (isr : re.IsSearchRegex) {s : String} (p : s.Pos) :
+    Decidable (RegexCorrectness.Spec.SearchProblem isr.expr p) :=
+  isr.decideSearchProblem p
+
+private def expectSearchDecision (pattern haystack : String) (expected : Bool) : IO Unit :=
+  match h : Regex.parse pattern with
+  | .error _ => throw (IO.userError s!"invalid regex {pattern}")
+  | .ok re => do
+    for useBacktracker in [false, true] do
+      let engine : Regex := { re with useBacktracker }
+      have isr : Regex.IsSearchRegex engine := by
+        exact (Regex.IsSearchRegex.of_parse h : re.IsSearchRegex)
+      let actual := @decide _ (isr.decideSearchProblem haystack.startPos)
+      unless actual == expected do
+        throw (IO.userError s!"search decision for {pattern} on {repr haystack} (backtracker={useBacktracker}): expected {expected}")
+
+#eval show IO Unit from do
+  expectSearchDecision "b" "猫b" true
+  expectSearchDecision "b" "猫" false
+  expectSearchDecision "$" "" true
+
+example {re : Regex} (isr : re.IsSearchRegex) {s : String} (n : Nat) (p : s.Pos) :
+    re.captureNextBuf n p = (Expr.Ordered.firstAtOrAfter isr.expr p).map
+      (fun (_, _, writes) => Regex.Strategy.slotsBuffer n (historySlots writes)) :=
+  isr.captureNextBuf_eq_ordered n p
+
+example {re : Regex} (isr : re.IsSearchRegex) (s : String) :
+    re.capture s = (Expr.Ordered.firstAtOrAfter isr.expr s.startPos).map
+      (fun (_, _, writes) => ⟨(Regex.Strategy.slotsBuffer (re.maxTag + 1)
+        (historySlots writes)).toArray⟩) :=
+  isr.capture_eq_ordered s
+
+example {re : Regex} (isr : re.IsSearchRegex) (s : String) :
+    re.findAll s = ((Expr.Ordered.all isr.expr s.startPosPlusOne).map
+      Expr.Ordered.SearchHit.toSlice).toArray :=
+  isr.findAll_eq_ordered s
+
+section SearchCorrectness
+
+open String (Pos)
+open Regex.Strategy (EquivMaterializedUpdate materializeRegexGroups)
+
+variable {re : Regex} {s : String} {p : Pos s} {n : Nat} {b : Regex.Buffer s n}
+
+example (isr : re.IsSearchRegex) (h : re.captureNextBuf n p = some b) :
+    ∃ a z groups, p ≤ a ∧ isr.expr.Captures a z groups ∧
+      EquivMaterializedUpdate (materializeRegexGroups groups) b :=
+  Regex.IsSearchRegex.Ordered.captureNextBuf_soundness' h isr
+
+example (isr : re.IsSearchRegex) (h : re.captureNextBuf n p = some b) (hn : 2 ≤ n) :
+    ∃ a z groups, p ≤ a ∧ isr.expr.Captures a z groups ∧
+      EquivMaterializedUpdate (materializeRegexGroups groups) b ∧
+      b[0] = .pos a ∧ b[1] = .pos z :=
+  Regex.IsSearchRegex.Ordered.captureNextBuf_soundness h isr hn
+
+example (isr : re.IsSearchRegex) (h : re.captureNextBuf n p = none) :
+    ¬ RegexCorrectness.Spec.SearchProblem isr.expr p :=
+  Regex.IsSearchRegex.Ordered.captureNextBuf_completeness h isr
+
+example {slice : String.Slice} (isr : re.IsSearchRegex) (h : re.searchNext p = some slice) :
+    ∃ a z groups, p ≤ a ∧ isr.expr.Captures a z groups ∧
+      slice.startInclusive = (Regex.searchNext_str_eq_some h ▸ a) ∧
+      slice.endExclusive = (Regex.searchNext_str_eq_some h ▸ z) :=
+  Regex.IsSearchRegex.Ordered.searchNext_some h isr
+
+end SearchCorrectness
 
 /-- info: 'Regex.Data.Expr.Ordered.tree_compile_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
