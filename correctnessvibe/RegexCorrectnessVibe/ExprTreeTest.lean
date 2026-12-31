@@ -2,9 +2,55 @@ import Regex
 import Regex.Syntax.Parser
 import RegexCorrectnessVibe.Backtracking.Search
 import RegexCorrectnessVibe.ExprTree
+import RegexCorrectnessVibe.Search
+import RegexCorrectnessVibe.Backtracking.Path
+import Lean
 
 open Regex.Data
 open Regex.NFA.Semantics.Backtracking
+
+example {re : Regex} (isr : re.IsSearchRegex) {s : String} (n : Nat) (p : s.Pos) :
+    re.captureNextBuf n p = (Expr.Ordered.firstAtOrAfter isr.expr p).map
+      (fun (_, _, writes) => Regex.Strategy.slotsBuffer n (historySlots writes)) :=
+  isr.captureNextBuf_eq_ordered n p
+
+example {re : Regex} (isr : re.IsSearchRegex) (s : String) :
+    re.capture s = (Expr.Ordered.firstAtOrAfter isr.expr s.startPos).map
+      (fun (_, _, writes) => ⟨(Regex.Strategy.slotsBuffer (re.maxTag + 1)
+        (historySlots writes)).toArray⟩) :=
+  isr.capture_eq_ordered s
+
+/-- Inspect proof bodies as well as types. The positive control below checks that
+the walk can see across module boundaries. -/
+private partial def pathDependency (env : Lean.Environment) (root : Lean.Name) :
+    Except String (Option (List Lean.Name)) := do
+  visit [(root, [])] {}
+where
+  visit (todo : List (Lean.Name × List Lean.Name)) (seen : Lean.NameSet) := do
+    match todo with
+    | [] => return none
+    | (name, parents) :: rest =>
+      if seen.contains name then
+        visit rest seen
+      else if (`Regex.NFA.Path).isPrefixOf name then
+        return some (name :: parents).reverse
+      else
+        let some info := env.find? name | throw s!"Missing declaration {name}"
+        let deps := info.getUsedConstantsAsSet.toList.map (fun dep => (dep, name :: parents))
+        visit (deps ++ rest) (seen.insert name)
+
+run_cmd do
+  let env := (← Lean.getEnv).setExporting false
+  let check := fun name => Lean.ofExcept (pathDependency env name)
+  unless (← check `Regex.NFA.Semantics.Backtracking.firstAt_compile_captures_history).isSome do
+    throwError "dependency check could not see the legacy proof's use of NFA.Path"
+  for name in [`Regex.IsSearchRegex.captureNextBuf_eq_firstAtOrAfter,
+      `Regex.IsSearchRegex.captureNextBuf_eq_ordered,
+      `Regex.IsSearchRegex.get_zero_of_firstAtOrAfter,
+      `Regex.IsSearchRegex.capture_eq_firstAtOrAfter,
+      `Regex.IsSearchRegex.capture_eq_ordered] do
+    if let some chain ← check name then
+      throwError "unexpected NFA.Path dependency: {chain}"
 
 /-- info: 'Regex.Data.Expr.Ordered.tree_compile_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in

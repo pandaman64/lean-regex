@@ -1,8 +1,11 @@
 module
 
 public import RegexCorrectnessVibe.Search.Buffer
-public import RegexCorrectnessVibe.Backtracking.Path
 public import RegexCorrectnessVibe.Search.Prefilter
+public import RegexCorrectnessVibe.ExprTree.Search
+import RegexCorrectnessVibe.ExprTree.Prefilter
+import RegexCorrectnessVibe.ExprTree.Materialize
+import RegexCorrectnessVibe.Backtracking.Tree
 import all Regex.Regex.Basic
 import all Regex.Regex.Captures
 import all Regex.Regex.Utilities
@@ -17,6 +20,7 @@ namespace Regex.IsSearchRegex
 
 open Regex.NFA.Semantics.Backtracking
 open Regex.Strategy (slotsBuffer)
+open Regex.Data (Expr)
 
 /-- Either engine agrees with ordered DFS; the prefilter skips only failed starts. -/
 theorem captureNextBuf_eq_firstAtOrAfter {re : Regex} (isr : re.IsSearchRegex)
@@ -24,31 +28,36 @@ theorem captureNextBuf_eq_firstAtOrAfter {re : Regex} (isr : re.IsSearchRegex)
     re.captureNextBuf n p =
       (firstAtOrAfter re.nfa.nodes re.nfa.start p).map
         (fun (_, _, slots) => slotsBuffer n slots) := by
-  have skip := firstAtOrAfter_eq_of_findStart isr (code := re.nfa.nodes)
-    (entry := re.nfa.start) p (by
-      intro a b slots hit
-      rw [isr.nfa_eq] at hit
-      obtain ⟨groups, _, captures, _, _⟩ := firstAt_compile_captures_history hit
-      exact ⟨groups, captures⟩)
+  have skip := isr.tree_firstAtOrAfter_eq_of_findStart p
   cases engine : re.useBacktracker
   · simp only [Regex.captureNextBuf, engine, Bool.false_eq_true, ↓reduceIte]
     rw [VM.captureNextBuf_eq_firstAtOrAfter, ← skip]
   · simp only [Regex.captureNextBuf, engine, ↓reduceIte]
     rw [Backtracker.captureNextBuf_eq_firstAtOrAfter, ← skip]
 
-/-- Group zero uses the chosen search start and the endpoint of its winning path. -/
+/-- Both engines return the first Expr result, projected to the requested buffer size. -/
+theorem captureNextBuf_eq_ordered {re : Regex} (isr : re.IsSearchRegex)
+    {s : String} (n : Nat) (p : Pos s) :
+    re.captureNextBuf n p = (Expr.Ordered.firstAtOrAfter isr.expr p).map
+      (fun (_, _, writes) => slotsBuffer n (historySlots writes)) := by
+  rw [isr.captureNextBuf_eq_firstAtOrAfter, isr.nfa_eq,
+    ← Expr.Ordered.firstAtOrAfter_compile_eq, Option.map_map]
+  rfl
+
+/-- Group zero records the chosen search start and the winning leaf's endpoint. -/
 theorem get_zero_of_firstAtOrAfter {re : Regex} (isr : re.IsSearchRegex)
     {s : String} {p a b : Pos s} {slots : Slots s} {n : Nat} (hn : 1 < n)
     (hit : firstAtOrAfter re.nfa.nodes re.nfa.start p = some (a, b, slots)) :
     ∃ le : a ≤ b, (⟨(slotsBuffer n slots).toArray⟩ : CapturedGroups s).get 0 = some ⟨s, a, b, le⟩ := by
   have anchored := (firstAtOrAfter_some_iff.mp hit).2.1
-  rw [isr.nfa_eq] at anchored
-  obtain ⟨groups, _, captures, _, _⟩ := firstAt_compile_captures_history anchored
-  obtain ⟨h0, h1⟩ := firstAt_compile_group_zero isr.disj anchored
-  use captures.le
+  rw [isr.nfa_eq, ← Expr.Ordered.first_compile_eq] at anchored
+  obtain ⟨⟨q, writes⟩, hf, eq⟩ := Option.map_eq_some_iff.mp anchored
+  cases eq
+  obtain ⟨le, h0, h1⟩ := Expr.Ordered.group_zero_of_mem_leaves isr.disj (Tree.mem_leaves_of_first hf)
+  use le
   have h0n : 0 < n := by omega
   simp [CapturedGroups.get, getElem?_pos, h0n, hn, slotsBuffer, h0, h1,
-    PosPlusOne.isValid_pos, PosPlusOne.pos_le_pos_iff, captures.le]
+    PosPlusOne.isValid_pos, PosPlusOne.pos_le_pos_iff, le]
   exact ⟨rfl, rfl⟩
 
 /-- The public capture API returns exactly the ordered leftmost-first
@@ -72,6 +81,14 @@ theorem capture_eq_firstAtOrAfter {re : Regex} (isr : re.IsSearchRegex)
       rw [h0] at noGroup
       contradiction
     · rfl
+
+/-- The public capture API agrees with Expr search on failure and on every slot. -/
+theorem capture_eq_ordered {re : Regex} (isr : re.IsSearchRegex) (s : String) :
+    re.capture s = (Expr.Ordered.firstAtOrAfter isr.expr s.startPos).map
+      (fun (_, _, writes) => ⟨(slotsBuffer (re.maxTag + 1) (historySlots writes)).toArray⟩) := by
+  rw [isr.capture_eq_firstAtOrAfter, isr.nfa_eq, ← Expr.Ordered.firstAtOrAfter_compile_eq,
+    Option.map_map]
+  rfl
 
 end Regex.IsSearchRegex
 

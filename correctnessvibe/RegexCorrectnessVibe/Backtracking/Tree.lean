@@ -73,6 +73,18 @@ theorem first_bind_done (t : Tree α) (f : α → β) :
     simp only [bind, first, il, ir]
     cases l.first <;> rfl
 
+theorem mem_leaves_of_first {t : Tree α} {x : α}
+    (h : t.first = some x) : x ∈ t.leaves := by
+  induction t with
+  | fail => cases h
+  | done a => simpa [Tree.first, Tree.leaves] using h.symm
+  | fork l r ihl ihr =>
+    simp only [Tree.first] at h
+    simp only [Tree.leaves, List.mem_append]
+    cases hl : l.first with
+    | none => exact Or.inr (ihr (by simpa [hl] using h))
+    | some a => exact Or.inl (ihl (by simpa [hl] using h))
+
 end Tree
 
 end Regex.NFA.Semantics.Backtracking

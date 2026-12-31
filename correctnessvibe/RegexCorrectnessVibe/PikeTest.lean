@@ -99,9 +99,11 @@ private def expectPublicCapture (pattern hay : String)
     (expected : Option (List (Option (Nat × Nat)))) : IO Unit := do
   let .ok re := Regex.parse pattern
     | throw (IO.userError s!"failed to parse public capture regression {pattern}")
-  let spec := firstAtOrAfter re.nfa.nodes re.nfa.start hay.startPos
-  let projected : Option (Regex.CapturedGroups hay) := spec.map fun (_, _, slots) =>
-    ⟨(Regex.Strategy.slotsBuffer (re.maxTag + 1) slots).toArray⟩
+  let .ok e := Regex.Syntax.Parser.parse pattern
+    | throw (IO.userError s!"failed to parse Expr for public capture regression {pattern}")
+  let spec := Regex.Data.Expr.Ordered.firstAtOrAfter e hay.startPos
+  let projected : Option (Regex.CapturedGroups hay) := spec.map fun (_, _, writes) =>
+    ⟨(Regex.Strategy.slotsBuffer (re.maxTag + 1) (historySlots writes)).toArray⟩
   let offsets := fun (r : Option (Regex.CapturedGroups hay)) =>
     r.map fun g => g.buffer.map (fun p => p.offset.byteIdx)
   for useBacktracker in [false, true] do
@@ -117,6 +119,9 @@ private def expectPublicCapture (pattern hay : String)
   expectPublicCapture "(ab*c)|(b)" "abbx" (some [some (1, 2), none, some (1, 2)])
   expectPublicCapture "($)|(b)" "猫" (some [some (3, 3), some (3, 3), none])
   expectPublicCapture "(b)" "猫" none
+  expectPublicCapture "(a|aa)" "aa" (some [some (0, 1), some (0, 1)])
+  expectPublicCapture "(a)?" "" (some [some (0, 0), none])
+  expectPublicCapture "(a*)" "" (some [some (0, 0), some (0, 0)])
 
 -- The scan begins inside the haystack, but a word boundary still sees its left context.
 #eval show IO Unit from do
