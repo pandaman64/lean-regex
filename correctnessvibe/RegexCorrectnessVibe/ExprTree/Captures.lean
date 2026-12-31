@@ -22,56 +22,9 @@ namespace Expr.Ordered
 
 variable {s : String}
 
-private theorem leaves_bind {α β : Type} (t : Tree α) (k : α → Tree β) :
-    (t.bind k).leaves = t.leaves.flatMap (fun x => (k x).leaves) := by
-  induction t <;> simp [Tree.bind, Tree.leaves, List.flatMap_append, *]
-
-theorem mem_bind_iff {α β : Type} {t : Tree α} {k : α → Tree β} {y : β} :
-    y ∈ (t.bind k).leaves ↔ ∃ x ∈ t.leaves, y ∈ (k x).leaves := by
-  rw [leaves_bind, List.mem_flatMap]
-
-theorem memBind {α β : Type} {t : Tree α} {k : α → Tree β} {y : β}
-    (h : y ∈ (t.bind k).leaves) : ∃ x ∈ t.leaves, y ∈ (k x).leaves := mem_bind_iff.mp h
-
-theorem memChoice {x : Hit s} {g a b} (h : x ∈ (choice g a b).leaves) :
-    x ∈ a.leaves ∨ x ∈ b.leaves := by
-  cases g <;> simp [choice, Tree.leaves, or_comm] at h ⊢ <;> exact h
-
 /-- Each successful evaluator leaf has a derivation with the same ordered writes. -/
 def Sound (a : Expr) (f : Meaning s) := ∀ p m x, x ∈ (f p m).leaves →
   ∃ c, Expr.Captures p x.stop c a ∧ x.writes = c.writes
-
-private theorem tailSoundOf {a : Expr} {f : Meaning s} {P : Hit s → Prop}
-    (step : ∀ x y m, P x → y ∈ (f x.stop m).leaves → x.stop < y.stop →
-      ∃ c, Expr.Captures x.stop y.stop c a ∧ y.writes = c.writes ∧
-        P {y with writes := x.writes ++ y.writes})
-    (g : Bool) (x z : Hit s) (hx : P x)
-    (h : z ∈ (evalLoopTail g f x).leaves) :
-    ∃ c, Expr.Captures x.stop z.stop c (.loop false g a) ∧ z.writes = x.writes ++ c.writes ∧ P z := by
-  rw [evalLoopTail] at h
-  rcases memChoice h with h | h
-  · split at h
-    · simp [Tree.leaves] at h
-    · obtain ⟨y, hy, hz⟩ := memBind h
-      split at hz
-      · rename_i hlt
-        obtain ⟨c, hc, wc, py⟩ := step x y _ hx hy hlt
-        obtain ⟨d, hd, wd, pz⟩ := tailSoundOf step g _ z py hz
-        exact ⟨_, .loopConcat hc hd, by simpa [CaptureGroups.writes, wc] using wd, pz⟩
-      · simp [Tree.leaves] at hz
-  · simp [Tree.leaves] at h
-    subst z; exact ⟨_, .loopEpsilon, by simp [CaptureGroups.writes], hx⟩
-termination_by x.stop
-decreasing_by assumption
-
-/-- The loop tail appends the writes of zero or more additional iterations. -/
-theorem tailSound {a : Expr} {f : Meaning s} (ih : Sound a f) (g : Bool) (x z : Hit s)
-    (h : z ∈ (evalLoopTail g f x).leaves) :
-    ∃ c, Expr.Captures x.stop z.stop c (.loop false g a) ∧ z.writes = x.writes ++ c.writes := by
-  obtain ⟨c, hc, hw, _⟩ := tailSoundOf (P := fun _ => True)
-    (fun x y m _ hy _ => (ih x.stop m y hy).elim fun c h => ⟨c, h.1, h.2, trivial⟩)
-    g x z trivial h
-  exact ⟨c, hc, hw⟩
 
 private def SoundWithMark (a : Expr) (f : Meaning s) := ∀ p m x, x ∈ (f p m).leaves →
   ∃ c, Expr.Captures p x.stop c a ∧ x.writes = c.writes ∧ (x.last = none ↔ x.stop = p)
@@ -82,15 +35,25 @@ private theorem tailSoundWithMark {a : Expr} {f : Meaning s} (ih : SoundWithMark
     (h : z ∈ (evalLoopTail g f x).leaves) :
     ∃ c, Expr.Captures x.stop z.stop c (.loop false g a) ∧ z.writes = x.writes ++ c.writes ∧
       (z.last = none ↔ z.stop = p) := by
-  obtain ⟨c, hc, hw, _, hz⟩ := tailSoundOf
-    (P := fun u => p ≤ u.stop ∧ (u.last = none ↔ u.stop = p)) (by
-      intro u y m hu hy hlt
-      obtain ⟨c, hc, hw, hm⟩ := ih _ _ _ hy
-      have hpy := Nat.lt_of_le_of_lt hu.1 hlt
-      exact ⟨c, hc, hw, Pos.le_of_lt hpy, iff_of_false
-        (fun h => (Pos.ne_of_lt hlt) (hm.mp h).symm) (Ne.symm (Pos.ne_of_lt hpy))⟩)
-    g x z ⟨hp, hm⟩ h
-  exact ⟨c, hc, hw, hz⟩
+  rw [evalLoopTail] at h
+  rcases Tree.mem_choice_iff.mp h with h | h
+  · split at h
+    · simp [Tree.leaves] at h
+    · obtain ⟨y, hy, hz⟩ := Tree.mem_bind_iff.mp h
+      split at hz
+      · rename_i hlt
+        obtain ⟨c, hc, wc, my⟩ := ih _ _ _ hy
+        have hpy := Nat.lt_of_le_of_lt hp hlt
+        have mark : y.last = none ↔ y.stop = p := iff_of_false
+          (fun e => (Pos.ne_of_lt hlt) (my.mp e).symm) (Ne.symm (Pos.ne_of_lt hpy))
+        obtain ⟨d, hd, wd, mz⟩ := tailSoundWithMark ih g {y with writes := x.writes ++ y.writes}
+          z (Pos.le_of_lt hpy) mark hz
+        exact ⟨_, .loopConcat hc hd, by simpa [CaptureGroups.writes, wc] using wd, mz⟩
+      · simp [Tree.leaves] at hz
+  · simp [Tree.leaves] at h
+    subst z; exact ⟨_, .loopEpsilon, by simp [CaptureGroups.writes], hm⟩
+termination_by x.stop
+decreasing_by assumption
 
 private theorem soundWithMark (e : Expr) : SoundWithMark (s := s) e (eval e) := by
   induction e with
@@ -122,7 +85,7 @@ private theorem soundWithMark (e : Expr) : SoundWithMark (s := s) e (eval e) := 
   | group tag a ih =>
     intro p m z h
     simp only [eval] at h
-    obtain ⟨x, hx, hz⟩ := memBind h
+    obtain ⟨x, hx, hz⟩ := Tree.mem_bind_iff.mp h
     split at hz <;> simp [Tree.leaves] at hz
     subst z
     obtain ⟨c, hc, w, mc⟩ := ih _ _ _ hx
@@ -131,21 +94,21 @@ private theorem soundWithMark (e : Expr) : SoundWithMark (s := s) e (eval e) := 
     intro p m z h
     simp only [eval, Tree.leaves, List.mem_append] at h
     rcases h with h | h
-    · obtain ⟨x, hx, hz⟩ := memBind h
+    · obtain ⟨x, hx, hz⟩ := Tree.mem_bind_iff.mp h
       simp [Tree.leaves] at hz; subst z
       obtain ⟨c, hc, w, mc⟩ := ia _ _ _ hx
       exact ⟨_, .alternateLeft hc, w, by simpa using mc⟩
-    · obtain ⟨x, hx, hz⟩ := memBind h
+    · obtain ⟨x, hx, hz⟩ := Tree.mem_bind_iff.mp h
       simp [Tree.leaves] at hz; subst z
       obtain ⟨c, hc, w, mc⟩ := ib _ _ _ hx
       exact ⟨_, .alternateRight hc, w, by simpa using mc⟩
   | concat a b ia ib =>
     intro p m z h
     simp only [eval] at h
-    obtain ⟨x, hx, hz⟩ := memBind h
+    obtain ⟨x, hx, hz⟩ := Tree.mem_bind_iff.mp h
     split at hz
     · simp [Tree.leaves] at hz
-    obtain ⟨y, hy, hz⟩ := memBind hz
+    obtain ⟨y, hy, hz⟩ := Tree.mem_bind_iff.mp hz
     simp [Tree.leaves] at hz; subst z
     obtain ⟨c, hc, w, mc⟩ := ia _ _ _ hx
     obtain ⟨d, hd, v, md⟩ := ib _ _ _ hy
@@ -162,14 +125,14 @@ private theorem soundWithMark (e : Expr) : SoundWithMark (s := s) e (eval e) := 
     split at h
     · simp [Tree.leaves] at h
     split at h
-    · obtain ⟨x, hx, hz⟩ := memBind h
+    · obtain ⟨x, hx, hz⟩ := Tree.mem_bind_iff.mp h
       split at hz
       · simp [Tree.leaves] at hz
       obtain ⟨c, hc, w, mc⟩ := ih _ _ _ hx
       obtain ⟨d, hd, v, md⟩ := tailSoundWithMark ih g x z hc.le mc hz
       exact ⟨_, .loopConcat hc hd, by simpa [CaptureGroups.writes, w] using v, md⟩
-    · rcases memChoice h with h | h
-      · obtain ⟨x, hx, hz⟩ := memBind h
+    · rcases Tree.mem_choice_iff.mp h with h | h
+      · obtain ⟨x, hx, hz⟩ := Tree.mem_bind_iff.mp h
         split at hz
         · simp [Tree.leaves] at hz
         obtain ⟨c, hc, w, mc⟩ := ih _ _ _ hx
@@ -194,7 +157,7 @@ theorem last_eq_none {e : Expr} {p : s.Pos} {m : Mark} {x : Hit s}
 theorem captures_of_mem_leaves {s : String} {e : Expr} {p q : s.Pos} {writes : Writes s}
     (hit : (q, writes) ∈ (tree e p).leaves) :
     ∃ groups, e.Captures p q groups ∧ writes = groups.writes := by
-  obtain ⟨x, hx, he⟩ := memBind hit
+  obtain ⟨x, hx, he⟩ := Tree.mem_bind_iff.mp hit
   simp [Tree.leaves] at he
   obtain ⟨rfl, rfl⟩ := he
   exact sound e p none x hx

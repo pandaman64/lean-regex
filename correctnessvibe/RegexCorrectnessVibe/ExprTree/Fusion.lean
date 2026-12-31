@@ -13,11 +13,6 @@ namespace Regex.Data.Expr.Ordered
 
 variable {s : String}
 
-theorem mem_bind_intro {α β : Type} {t : Tree α} {k : α → Tree β}
-    {x : α} {y : β} (hx : x ∈ t.leaves) (hy : y ∈ (k x).leaves) :
-    y ∈ (t.bind k).leaves := by
-  exact mem_bind_iff.mpr ⟨x, hx, hy⟩
-
 private theorem append_optional {a : Expr} {g req : Bool} {p q r : s.Pos}
     {c d : CaptureGroups s} (h : (Expr.loop req g a).Captures p q c)
     (k : (Expr.loop false g a).Captures q r d) :
@@ -61,47 +56,47 @@ private theorem replay_of_no_fusion {e : Expr} {p : s.Pos} {x y : Hit s}
   | alternate a b ia ib =>
     simp only [eval, lhs, rhs, Tree.leaves, List.mem_append] at hx hy
     rcases hx with hx | hx
-    · obtain ⟨u, hu, he⟩ := memBind hx
+    · obtain ⟨u, hu, he⟩ := Tree.mem_bind_iff.mp hx
       simp [Tree.leaves] at he; subst x
       rcases hy with hy | hy
-      · obtain ⟨v, hv, he⟩ := memBind hy
+      · obtain ⟨v, hv, he⟩ := Tree.mem_bind_iff.mp hy
         simp [Tree.leaves] at he; subst y
         have hr := ia hu hv (fun ⟨_, hc⟩ => noFusion ⟨_, .alternateLeft hc⟩)
         simp only [eval, Tree.leaves, List.mem_append]
-        exact .inl (mem_bind_intro (by simpa only [lhs_map_left] using hr) (by simp [Tree.leaves]))
+        exact .inl (Tree.mem_bind_of (by simpa only [lhs_map_left] using hr) (by simp [Tree.leaves]))
       · simp only [eval, Tree.leaves, List.mem_append]
         exact .inr (by simpa only [rhs_map_left] using hy)
-    · obtain ⟨u, hu, he⟩ := memBind hx
+    · obtain ⟨u, hu, he⟩ := Tree.mem_bind_iff.mp hx
       simp [Tree.leaves] at he; subst x
       rcases hy with hy | hy
       · simp only [eval, Tree.leaves, List.mem_append]
         exact .inl (by simpa only [lhs_map_right] using hy)
-      · obtain ⟨v, hv, he⟩ := memBind hy
+      · obtain ⟨v, hv, he⟩ := Tree.mem_bind_iff.mp hy
         simp [Tree.leaves] at he; subst y
         have hr := ib hu hv (fun ⟨_, hc⟩ => noFusion ⟨_, .alternateRight hc⟩)
         simp only [eval, Tree.leaves, List.mem_append]
-        exact .inr (mem_bind_intro (by simpa only [rhs_map_right] using hr) (by simp [Tree.leaves]))
+        exact .inr (Tree.mem_bind_of (by simpa only [rhs_map_right] using hr) (by simp [Tree.leaves]))
   | group tag a ih =>
     simp only [eval, Option.isSome_none, Bool.false_eq_true, and_false, ite_false] at hx hy
-    obtain ⟨u, hu, he⟩ := memBind hx
+    obtain ⟨u, hu, he⟩ := Tree.mem_bind_iff.mp hx
     simp [Tree.leaves] at he; subst x
-    obtain ⟨v, hv, he⟩ := memBind hy
+    obtain ⟨v, hv, he⟩ := Tree.mem_bind_iff.mp hy
     simp [Tree.leaves] at he; subst y
     have hs : v.stop ≠ u.stop := by
       intro eq
       obtain ⟨_, hc⟩ := capture_exists hu
       exact noFusion ⟨_, eq ▸ Expr.Captures.group (tag := tag) hc⟩
     simp only [eval]
-    exact mem_bind_intro (ih hu hv (fun ⟨_, hc⟩ => noFusion ⟨_, .group hc⟩))
+    exact Tree.mem_bind_of (ih hu hv (fun ⟨_, hc⟩ => noFusion ⟨_, .group hc⟩))
       (by simp [hs, Tree.leaves])
   | concat a b ia ib =>
     simp only [eval, lhs, rhs, Option.isSome_none, Bool.false_eq_true, and_false, ite_false,
       ite_self] at hx hy
-    obtain ⟨a₁, ha₁, hx⟩ := memBind hx
-    obtain ⟨b₁, hb₁, he⟩ := memBind hx
+    obtain ⟨a₁, ha₁, hx⟩ := Tree.mem_bind_iff.mp hx
+    obtain ⟨b₁, hb₁, he⟩ := Tree.mem_bind_iff.mp hx
     simp [Tree.leaves] at he; subst x
-    obtain ⟨a₂, ha₂, hy⟩ := memBind hy
-    obtain ⟨b₂, hb₂, he⟩ := memBind hy
+    obtain ⟨a₂, ha₂, hy⟩ := Tree.mem_bind_iff.mp hy
+    obtain ⟨b₂, hb₂, he⟩ := Tree.mem_bind_iff.mp hy
     simp [Tree.leaves] at he; subst y
     -- If the first right match is empty, the two left matches meet at the boundary.
     -- They cannot fuse, since we could then append the second right match.
@@ -119,17 +114,17 @@ private theorem replay_of_no_fusion {e : Expr} {p : s.Pos} {x y : Hit s}
           a₁.last.map ConsumePath.left := by
         rw [hb₀]; rfl
       simp only [eval, hm, lhs_map_left]
-      apply mem_bind_intro (hb.symm ▸ hr)
+      apply Tree.mem_bind_of (hb.symm ▸ hr)
       simp only [ha, false_and, ite_false]
-      exact mem_bind_intro hb₂ (by simp [Tree.leaves])
+      exact Tree.mem_bind_of hb₂ (by simp [Tree.leaves])
     · have hbₙ : b₁.last ≠ none := fun h => hb ((last_eq_none hb₁).mp h)
       obtain ⟨r, hr⟩ := Option.ne_none_iff_exists'.mp hbₙ
       have hm : (b₁.last.map ConsumePath.right).or (a₁.last.map ConsumePath.left) =
           some (.right r) := by
         simp [hr, Option.or]
       simp only [eval, hm, lhs, rhs, Option.isSome_none, Bool.false_eq_true, and_false, ite_false]
-      apply mem_bind_intro ha₂
-      refine mem_bind_intro (x := b₂) ?_ (by simp [Tree.leaves])
+      apply Tree.mem_bind_of ha₂
+      refine Tree.mem_bind_of (x := b₂) ?_ (by simp [Tree.leaves])
       by_cases ha : a₂.stop = b₁.stop
       · obtain ⟨_, hca⟩ := capture_exists ha₁
         have hrep := ib (y := b₂) hb₁ (ha ▸ hb₂) (fun ⟨_, hc⟩ => noFusion ⟨_, .concat hca hc⟩)

@@ -47,12 +47,10 @@ theorem run_seen (code : Array NFA.Node) (pc : Nat) (p : s.Pos) (seen : List Nat
   | zero => rfl
   | succ n => simp [explore,h]
 
-def fork (g : Bool) {α : Type} (l r : Tree α) := if g then Tree.fork l r else Tree.fork r l
-
 theorem run_split {code : Array NFA.Node} {pc l r : Nat} {p : s.Pos} {seen} {slots : Slots s} {g : Bool}
     (nd : code[pc]? = some (if g then .split l r else .split r l)) (v : Valid code seen)
     (fresh : pc ∉ seen) (bounded : pc < code.size) :
-    run code pc p seen slots = fork g (run code l p (pc :: seen) slots) (run code r p (pc :: seen) slots) := by
+    run code pc p seen slots = Tree.choice g (run code l p (pc :: seen) slots) (run code r p (pc :: seen) slots) := by
   obtain ⟨nodup,bounds,lt⟩ := budget_cons (s := s) p fresh bounded v.1 v.2
   unfold run
   cases hb : budget code.size p seen with
@@ -60,7 +58,7 @@ theorem run_split {code : Array NFA.Node} {pc l r : Nat} {p : s.Pos} {seen} {slo
   | succ n =>
     have h := Nat.le_of_lt_succ (hb ▸ lt)
     have stable (j) := explore_stable (pc := j) (slots := slots) h (Nat.le_refl _) nodup bounds
-    cases g <;> simp [explore, fresh, nd, fork,stable]
+    cases g <;> simp [explore, fresh, nd, Tree.choice, stable]
 
 -- This interface describes the *result* of a body invocation, not its execution.
 structure Body (code : Array NFA.Node) (back : Nat) (meaning : Meaning s) where
@@ -78,30 +76,6 @@ structure Body (code : Array NFA.Node) (back : Nat) (meaning : Meaning s) where
       run code back x.stop after (replay slots x.writes) = K x) →
     run code entry p seen slots = (meaning p m).bind K
   markedOutside : ∀ {r u v}, (∀ j, region j → (j ∈ u ↔ j ∈ v)) → marked r u → marked r v
-
-theorem bind_fork {α β} (g : Bool) (a b : Tree α) (k : α → Tree β) :
-    (fork g a b).bind k = fork g (a.bind k) (b.bind k) := by cases g <;> rfl
-
-theorem bind_assoc {α β γ} (t : Tree α) (k : α → Tree β) (l : β → Tree γ) :
-    (t.bind k).bind l = t.bind (fun x => (k x).bind l) := by
-  induction t <;> simp [Tree.bind, *]
-
-theorem mem_bind_of {α β : Type} {t : Tree α} {k : α → Tree β} {x : α} {y : β}
-    (hx : x ∈ t.leaves) (hy : y ∈ (k x).leaves) : y ∈ (t.bind k).leaves := by
-  induction t with
-  | fail => simp [Tree.leaves] at hx
-  | done a => simp [Tree.leaves] at hx; subst a; exact hy
-  | fork l r il ir =>
-    simp only [Tree.bind, Tree.leaves, List.mem_append] at hx ⊢
-    exact hx.elim (fun h => Or.inl (il h)) (fun h => Or.inr (ir h))
-
-theorem mem_fork_left {α : Type} {a b : Tree α} {x : α} (g : Bool) (h : x ∈ a.leaves) :
-    x ∈ (fork g a b).leaves := by
-  cases g <;> simp [fork,Tree.leaves,h]
-
-theorem mem_fork_right {α : Type} {a b : Tree α} {x : α} (g : Bool) (h : x ∈ b.leaves) :
-    x ∈ (fork g a b).leaves := by
-  cases g <;> simp [fork,Tree.leaves,h]
 
 def BodyReady {code back f} (b : Body (s := s) code back f) (x : Hit s) (seen : List Nat) : Prop :=
   match x.last with | none => b.entry ∈ seen | some r => b.marked r seen
@@ -121,8 +95,8 @@ theorem back_correct {code : Array NFA.Node} {back out : Nat} {f : Meaning s}
       run code out x.stop (back :: seen) (replay initial x.writes) = K x) :
     run code back x.stop seen (replay initial x.writes) = (evalLoopTail g f x).bind K := by
   rw [run_split node v unseen bounded, evalLoopTail]
-  change _ = (fork g _ (.done x)).bind K
-  rw [bind_fork, Tree.bind, ← exit x seen v unseen ready inv]
+  change _ = (Tree.choice g _ (.done x)).bind K
+  rw [Tree.bind_choice, Tree.bind, ← exit x seen v unseen ready inv]
   congr 1
   generalize hx : x.last = m
   cases m with
@@ -136,7 +110,7 @@ theorem back_correct {code : Array NFA.Node} {back out : Nat} {f : Meaning s}
       intro j hj
       have ne : j ≠ back := fun he => body.backOutside (he ▸ hj)
       simp [ne]
-    rw [bind_assoc]
+    rw [Tree.bind_assoc]
     apply body.correct _ _ _ _ (valid_cons v unseen bounded) h'
     intro y hy after va post
     rcases post with ⟨eq,_,_,pres⟩|⟨lt,r',mark,marked,clean⟩

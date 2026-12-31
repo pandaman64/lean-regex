@@ -263,34 +263,19 @@ end Direct
 theorem tree_compile_eq {s : String} (e : Expr) (p : s.Pos) :
     ((tree e p).bind fun (q, writes) => .done (q, historySlots writes)) =
       Regex.NFA.Semantics.Backtracking.tree e p := by
-  rw [Direct.compile_run, tree, Direct.bind_assoc]
+  rw [Direct.compile_run, tree, Tree.bind_assoc]
   rfl
 
 theorem leaves_compile_eq {s : String} (e : Expr) (p : s.Pos) :
     (tree e p).leaves.map (fun (q, w) => (q, historySlots w)) =
       (NFA.Semantics.Backtracking.tree e p).leaves := by
-  have project (t : Tree (s.Pos × Writes s)) :
-      (t.bind (fun (q, w) => .done (q, historySlots w))).leaves =
-        t.leaves.map (fun (q, w) => (q, historySlots w)) := by
-    induction t with
-    | fail | done => rfl
-    | fork l r ihl ihr =>
-      simp only [Tree.bind, Tree.leaves, ihl, ihr, List.map_append]
-  rw [← project]
+  rw [← Tree.leaves_bind_done]
   exact congrArg Tree.leaves (tree_compile_eq e p)
 
 
 theorem first_compile_eq {s : String} (e : Expr) (p : s.Pos) :
     (tree e p).first.map (fun (q, w) => (q, historySlots w)) =
       firstAt (NFA.compile e).nodes (NFA.compile e).start p := by
-  have project (t : Tree (s.Pos × Writes s)) :
-      (t.bind (fun (q, w) => .done (q, historySlots w))).first =
-        t.first.map (fun (q, w) => (q, historySlots w)) := by
-    induction t with
-    | fail | done => rfl
-    | fork l r ihl ihr =>
-      simp only [Tree.bind, Tree.first, ihl, ihr]
-      cases l.first <;> rfl
-  rw [← project, tree_compile_eq, NFA.Semantics.Backtracking.tree_first_eq_firstAt]
+  rw [← Tree.first_bind_done, tree_compile_eq, NFA.Semantics.Backtracking.tree_first_eq_firstAt]
 
 end Regex.Data.Expr.Ordered

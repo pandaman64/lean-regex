@@ -12,10 +12,6 @@ namespace Regex.Data.Expr.Ordered
 
 variable {s : String}
 
-private theorem memChoiceOf {x : Hit s} {g a b}
-    (h : x ∈ a.leaves ∨ x ∈ b.leaves) : x ∈ (choice g a b).leaves := by
-  cases g <;> simpa [choice, Tree.leaves, or_comm] using h
-
 private inductive Chain (e : Expr) : Nat → s.Pos → s.Pos → Prop where
   | nil (p : s.Pos) : Chain e 0 p p
   | cons {n : Nat} {p r q : s.Pos} {c : CaptureGroups s}
@@ -48,7 +44,7 @@ private theorem shortestLoopTail {e : Expr} (ih : FreshComplete s e) (g : Bool)
     cases tail
     refine ⟨{ x with writes := acc }, ?_, rfl⟩
     rw [evalLoopTail]
-    exact memChoiceOf (Or.inr (by simp [Tree.leaves]))
+    exact Tree.mem_choice_iff.mpr (Or.inr (by simp [Tree.leaves]))
   | succ n next =>
     cases tail with
     | @cons _ _ r _ _ cap rest =>
@@ -65,11 +61,11 @@ private theorem shortestLoopTail {e : Expr} (ih : FreshComplete s e) (g : Bool)
       obtain ⟨z, hz, hstop⟩ := next hy cap rest shorter (acc ++ y.writes)
       refine ⟨z, ?_, hstop⟩
       rw [evalLoopTail]
-      apply memChoiceOf (Or.inl ?_)
+      apply Tree.mem_choice_iff.mpr (Or.inl ?_)
       cases hmark : x.last with
       | none => exact (noFusion ⟨_, (last_eq_none hx).mp hmark ▸ cap⟩).elim
       | some path =>
-        apply mem_bind_intro (hmark ▸ replay)
+        apply Tree.mem_bind_of (hmark ▸ replay)
         simpa [advance] using hz
 
 public section
@@ -101,19 +97,19 @@ theorem mem_leaves_of_captures {e : Expr} {p q : s.Pos} {c : CaptureGroups s}
       obtain ⟨x, hx, rfl⟩ := ih cap
       refine ⟨{ x with writes := (2 * tag, p) :: x.writes ++ [(2 * tag + 1, x.stop)] }, ?_, rfl⟩
       simp only [eval, Option.isSome_none, Bool.false_eq_true, and_false, ite_false]
-      exact mem_bind_intro hx (by simp [Tree.leaves])
+      exact Tree.mem_bind_of hx (by simp [Tree.leaves])
   | alternate a b ia ib =>
     cases cap with
     | alternateLeft cap =>
       obtain ⟨x, hx, rfl⟩ := ia cap
       refine ⟨{ x with last := x.last.map .left }, ?_, rfl⟩
       simp only [eval, lhs, rhs, Tree.leaves, List.mem_append]
-      exact Or.inl (mem_bind_intro hx (by simp [Tree.leaves]))
+      exact Or.inl (Tree.mem_bind_of hx (by simp [Tree.leaves]))
     | alternateRight cap =>
       obtain ⟨x, hx, rfl⟩ := ib cap
       refine ⟨{ x with last := x.last.map .right }, ?_, rfl⟩
       simp only [eval, lhs, rhs, Tree.leaves, List.mem_append]
-      exact Or.inr (mem_bind_intro hx (by simp [Tree.leaves]))
+      exact Or.inr (Tree.mem_bind_of hx (by simp [Tree.leaves]))
   | concat a b ia ib =>
     cases cap with
     | concat left right =>
@@ -121,13 +117,13 @@ theorem mem_leaves_of_captures {e : Expr} {p q : s.Pos} {c : CaptureGroups s}
       obtain ⟨y, hy, rfl⟩ := ib right
       refine ⟨⟨y.stop, x.writes ++ y.writes, y.last.map .right <|> x.last.map .left⟩, ?_, rfl⟩
       simp only [eval, lhs, rhs, Option.isSome_none, Bool.false_eq_true, and_false, ite_false, ite_self]
-      exact mem_bind_intro hx (mem_bind_intro hy (by simp [Tree.leaves]))
+      exact Tree.mem_bind_of hx (Tree.mem_bind_of hy (by simp [Tree.leaves]))
   | loop req g a ih =>
     cases cap with
     | loopEpsilon =>
       refine ⟨⟨p, [], none⟩, ?_, rfl⟩
       simp only [eval, Option.isSome_none, Bool.and_false, Bool.false_eq_true, ite_false]
-      exact memChoiceOf (Or.inr (by simp [Tree.leaves]))
+      exact Tree.mem_choice_iff.mpr (Or.inr (by simp [Tree.leaves]))
     | loopConcat first rest =>
       classical
       obtain ⟨n, tail⟩ := chain_of_optional rest
@@ -140,18 +136,18 @@ theorem mem_leaves_of_captures {e : Expr} {p q : s.Pos} {c : CaptureGroups s}
         obtain ⟨z, hz, endEq⟩ := shortestLoopTail (fun cap => ih cap) g hx head tail
           (fun _ h => Nat.find_min' existsChain h) x.writes
         have take : z ∈ ((eval a p none).bind (evalLoopTail g (eval a))).leaves :=
-          mem_bind_intro hx hz
+          Tree.mem_bind_of hx hz
         refine ⟨z, ?_, endEq⟩
         simp only [eval, Option.isSome_none, Bool.and_false, Bool.false_eq_true, and_false, ite_false]
         cases req
-        · exact memChoiceOf (Or.inl take)
+        · exact Tree.mem_choice_iff.mpr (Or.inl take)
         · exact take
 
 /-- A capture derivation's endpoint occurs in the raw ordered tree. -/
 theorem mem_tree_leaves_of_captures {e : Expr} {p q : s.Pos} {c : CaptureGroups s}
     (h : e.Captures p q c) : ∃ writes, (q, writes) ∈ (tree e p).leaves := by
   obtain ⟨x, hx, rfl⟩ := mem_leaves_of_captures h
-  exact ⟨x.writes, mem_bind_intro hx (by simp [Tree.leaves])⟩
+  exact ⟨x.writes, Tree.mem_bind_of hx (by simp [Tree.leaves])⟩
 
 end
 end Regex.Data.Expr.Ordered

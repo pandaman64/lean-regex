@@ -21,7 +21,7 @@ def Body.loopMarked {code back f} (b : Body (s := s) code back f) (entry : Nat)
 def loopMeaning (f : Meaning s) (req g consuming : Bool) : Meaning s := fun p m =>
   if !req && consuming && m.isSome then .fail else
     let take := (f p m).bind fun x => if x.stop = p ∧ m.isSome then .fail else evalLoopTail g f x
-    if req then take else choice g take (.done ⟨p, [], none⟩)
+    if req then take else Tree.choice g take (.done ⟨p, [], none⟩)
 
 theorem loop_correct {code : Array NFA.Node} {back out entry : Nat} {f : Meaning s}
     (body : Body code back f) (req g consuming : Bool)
@@ -54,7 +54,7 @@ theorem loop_correct {code : Array NFA.Node} {back out entry : Nat} {f : Meaning
   have exitBack : ∀ x hist, Valid code hist → back ∉ hist → BodyReady body x hist → P x hist →
       run code out x.stop (back :: hist) (replay slots x.writes) = K x := by
     intro x hist vh un rd hP
-    apply cont x (hP.2 x (by rw [evalLoopTail]; exact mem_fork_right g (by simp [Tree.leaves]))) _ (valid_cons vh un bdR)
+    apply cont x (hP.2 x (by rw [evalLoopTail]; exact Tree.mem_choice_iff.mpr (Or.inr (by simp [Tree.leaves])))) _ (valid_cons vh un bdR)
     rcases hP.1 with ⟨eq,mark,eh,pres⟩|⟨lt,mark,clean⟩
     · left; refine ⟨eq,mark,List.mem_cons_of_mem _ eh,?_⟩
       intro j hj; simpa [show j ≠ back from fun h => hj (Or.inr (Or.inl h))] using pres j hj
@@ -83,8 +83,8 @@ theorem loop_correct {code : Array NFA.Node} {back out entry : Nat} {f : Meaning
     · intro z hz
       apply ha.2
       rw [evalLoopTail,hm]
-      apply mem_fork_left g
-      apply mem_bind_of hb
+      apply Tree.mem_choice_iff.mpr (Or.inl ?_)
+      apply Tree.mem_bind_of hb
       rw [dite_eq_left lt]
       exact hz
   have takeMem (hstop : ¬ (!req && consuming && m.isSome) = true) (x : Hit s)
@@ -92,12 +92,12 @@ theorem loop_correct {code : Array NFA.Node} {back out entry : Nat} {f : Meaning
       ∀ z ∈ (evalLoopTail g f x).leaves, z ∈ (loopMeaning f req g consuming p m).leaves := by
     intro z hz
     have ht : z ∈ ((f p m).bind fun h => if h.stop = p ∧ m.isSome then .fail else evalLoopTail g f h).leaves := by
-      apply mem_bind_of hx
+      apply Tree.mem_bind_of hx
       simpa [allow] using hz
     unfold loopMeaning
     rw [ite_eq_right hstop]
     cases req
-    · exact mem_fork_left g ht
+    · exact Tree.mem_choice_iff.mpr (Or.inl ht)
     · exact ht
   have startBody (hist : List Nat) (vh : Valid code hist)
       (allowEntry : ¬ (!req && consuming && m.isSome) = true)
@@ -145,24 +145,23 @@ theorem loop_correct {code : Array NFA.Node} {back out entry : Nat} {f : Meaning
       intro j hj; simp [show j ≠ entry from fun h => entryOutside (h ▸ hj)]
   have bindIf (x : Hit s) : ((if x.stop = p ∧ m.isSome then Tree.fail else evalLoopTail g f x).bind K) =
       (if x.stop = p ∧ m.isSome then Tree.fail else (evalLoopTail g f x).bind K) := by split <;> rfl
-  have eqChoice (a b : Tree (Hit s)) : choice g a b = fork g a b := rfl
   unfold loopMeaning
   cases req
   case true =>
     have hR : back ∈ entry :: seen ↔ (consuming = true ∧ !true = true) ∨ m.isSome = true := by
       simpa [Ne.symm ne] using rSeen
     rw [run_eps (by simpa using nodeE) v eFresh bdE]
-    simpa [bind_assoc, Tree.bind, bindIf] using startBody _ vE (by simp) (by simp) outsideE hR (by cases m <;> exact rdE)
+    simpa [Tree.bind_assoc, Tree.bind, bindIf] using startBody _ vE (by simp) (by simp) outsideE hR (by cases m <;> exact rdE)
   case false =>
     cases consuming
     case false =>
       have hR : back ∈ entry :: seen ↔ (false = true ∧ !false = true) ∨ m.isSome = true := by
         simpa [Ne.symm ne] using rSeen
-      have sk := cont ⟨p, [], none⟩ (by unfold loopMeaning; simp; exact mem_fork_right g (by simp [Tree.leaves])) (entry :: seen) vE (Or.inl ⟨rfl,rfl,by simp,outsideE⟩)
+      have sk := cont ⟨p, [], none⟩ (by unfold loopMeaning; simp; exact Tree.mem_choice_iff.mpr (Or.inr (by simp [Tree.leaves]))) (entry :: seen) vE (Or.inl ⟨rfl,rfl,by simp,outsideE⟩)
       rw [run_split (l := body.entry) (r := out) (g := g) (by simpa using nodeE) v eFresh bdE]
       rw [startBody _ vE (by simp) (by simp) outsideE hR (by cases m <;> exact rdE)]
-      simpa [eqChoice, bind_fork, bind_assoc, Tree.bind, bindIf, replay] using
-        congrArg (fork g ((f p m).bind fun x => if x.stop = p ∧ m.isSome then .fail else (evalLoopTail g f x).bind K)) sk
+      simpa [Tree.bind_choice, Tree.bind_assoc, Tree.bind, bindIf, replay] using
+        congrArg (Tree.choice g ((f p m).bind fun x => if x.stop = p ∧ m.isSome then .fail else (evalLoopTail g f x).bind K)) sk
     case true =>
       rw [run_eps (by simpa using nodeE) v eFresh bdE]
       cases m with
@@ -181,10 +180,10 @@ theorem loop_correct {code : Array NFA.Node} {back out entry : Nat} {f : Meaning
           · exact body.backOutside hj
           · exact rdE j h hj
         have hR : back ∈ back :: entry :: seen ↔ (true = true ∧ !false = true) ∨ (none : Mark).isSome = true := by simp
-        have sk := cont ⟨p, [], none⟩ (by unfold loopMeaning; simp; exact mem_fork_right g (by simp [Tree.leaves])) (back :: entry :: seen) vR (Or.inl ⟨rfl,rfl,by simp,oR⟩)
+        have sk := cont ⟨p, [], none⟩ (by unfold loopMeaning; simp; exact Tree.mem_choice_iff.mpr (Or.inr (by simp [Tree.leaves]))) (back :: entry :: seen) vR (Or.inl ⟨rfl,rfl,by simp,oR⟩)
         rw [run_split nodeR vE un bdR, startBody _ vR (by simp) (by simp) oR hR rdR]
-        simpa [eqChoice,bind_fork,bind_assoc,Tree.bind,replay] using
-          congrArg (fork g ((f p none).bind fun x => (evalLoopTail g f x).bind K)) sk
+        simpa [Tree.bind_choice,Tree.bind_assoc,Tree.bind,replay] using
+          congrArg (Tree.choice g ((f p none).bind fun x => (evalLoopTail g f x).bind K)) sk
 
 
 def Body.ready {code back f} (b : Body (s := s) code back f) (m : Mark) (hist : List Nat) : Prop :=
@@ -241,7 +240,7 @@ theorem cat_correct {code : Array NFA.Node} {out : Nat} {f g : Meaning s}
       | left r => exact rd.2
       | right r => simp [lhs] at h
   unfold catMeaning
-  rw [bind_assoc]
+  rw [Tree.bind_assoc]
   apply a.correct _ _ _ _ v ra
   intro x hx hist vh postA
   let mB := if x.stop = p then rhs m else none
@@ -250,7 +249,7 @@ theorem cat_correct {code : Array NFA.Node} {out : Nat} {f g : Meaning s}
     · rw [run_seen _ _ _ _ _ ((pres _ a.backOutside).mpr (rbBlock blocked.2)), ite_eq_left blocked,Tree.bind]
     · have h := blocked.1
       simp [h,String.Pos.lt_iff,String.Pos.Raw.lt_iff] at lt
-  · rw [ite_eq_right blocked,bind_assoc]
+  · rw [ite_eq_right blocked,Tree.bind_assoc]
     have rB : b.ready mB hist := by
       rcases postA with ⟨eq,_,_,pres⟩|⟨lt,_,_,_,cl⟩
       · have q : (lhs m).isSome = false := by simpa [eq] using blocked
@@ -269,9 +268,9 @@ theorem cat_correct {code : Array NFA.Node} {out : Nat} {f g : Meaning s}
     rw [← replay_append]
     have hmem : catHit x y ∈ (catMeaning f g p m).leaves := by
       unfold catMeaning
-      apply mem_bind_of hx
+      apply Tree.mem_bind_of hx
       rw [ite_eq_right blocked]
-      apply mem_bind_of hy
+      apply Tree.mem_bind_of hy
       simp [Tree.leaves]
     apply cont (catHit x y) hmem _ va
     rcases postB with ⟨eqB,markB,blockB,presB⟩|⟨ltB,rB,markB,mdB,clB⟩

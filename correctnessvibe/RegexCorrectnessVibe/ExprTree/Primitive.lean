@@ -28,16 +28,6 @@ private theorem cons_agrees {I : Region} {pc seen} (h : ¬ I pc) :
 private theorem outside_cons {I : Region} {pc seen} (h : I pc) : Outside I seen (pc :: seen) :=
   fun j hj => (cons_agrees (I := fun j => ¬ I j) (not_not_intro h) j hj).symm
 
-private theorem mem_bind_done {α β : Type} {t : Tree α} {x : α} (hx : x ∈ t.leaves)
-    {k : α → Tree β} {y : β} (hy : y ∈ (k x).leaves) : y ∈ (t.bind k).leaves := by
-  induction t with
-  | fail => simp [Tree.leaves] at hx
-  | done a => simpa only [Tree.bind, List.mem_singleton.mp hx] using hy
-  | fork l r ihl ihr =>
-    simp only [Tree.leaves, List.mem_append] at hx
-    simp only [Tree.bind, Tree.leaves, List.mem_append]
-    exact hx.elim (fun h => Or.inl (ihl h)) (fun h => Or.inr (ihr h))
-
 private theorem run_fail {code : Array NFA.Node} {entry : Nat} {p : s.Pos} {seen}
     {slots : Slots s} (node : code[entry]? = some .fail) :
     run code entry p seen slots = .fail := by
@@ -235,7 +225,7 @@ def Body.group {code : Array NFA.Node} {start close out tag : Nat} {e : Expr}
         have h : close ∉ seen := fun h => ready _ h (Or.inr (Or.inl rfl))
         simp [Ne.symm ne, h]
       | some r => simp [ready.2.2]
-    rw [run_save nodeStart v fr boundStart, eval, bind_assoc]
+    rw [run_save nodeStart v fr boundStart, eval, Tree.bind_assoc]
     apply body.correct _ _ _ _ (valid_cons v fr boundStart) (by cases m <;> exact childReady)
     intro x hx after va post
     let y : Hit s := { x with writes := (2*tag,p) :: x.writes ++ [(2*tag+1,x.stop)] }
@@ -252,7 +242,7 @@ def Body.group {code : Array NFA.Node} {start close out tag : Nat} {e : Expr}
       rw [run_save nodeClose va un boundClose, ← replay_append, ← replay_append]
       have hy : y ∈ (eval (.group tag e) p m).leaves := by
         rw [eval]
-        apply mem_bind_done hx
+        apply Tree.mem_bind_of hx
         simp [blocked, y, Tree.leaves]
       apply cont y hy _ (valid_cons va un boundClose)
       rcases post with ⟨eq,last,_,pres⟩ | ⟨lt,r,last,md,clean⟩
@@ -307,7 +297,7 @@ private theorem alternate_branch {code : Array NFA.Node} {out entry : Nat} {f : 
     | some r => exact b.markedOutside (cons_agrees entryOutside) ready
   apply b.correct _ _ _ _ v (by cases m <;> exact rd)
   intro x hx after va post
-  apply cont {x with last := x.last.map tag} (mem_bind_done hx (by simp [Tree.leaves])) _ va
+  apply cont {x with last := x.last.map tag} (Tree.mem_bind_of hx (by simp [Tree.leaves])) _ va
   rcases post with ⟨eq,last,_,pres⟩ | ⟨lt,r,last,md,clean⟩
   · left
     refine ⟨eq, by simp [last], (pres entry entryOutside).mpr (by simp), ?_⟩
@@ -362,7 +352,7 @@ def Body.alternate {code : Array NFA.Node} {entry out : Nat} {e₁ e₂ : Expr}
     have vs := valid_cons v fr bound
     rw [run_split (g := true) (by simpa using node) v fr bound, eval, Tree.bind]
     change Tree.fork _ _ = Tree.fork _ _
-    simp only [bind_assoc, Tree.bind]
+    simp only [Tree.bind_assoc, Tree.bind]
     congr 1
     · refine alternate_branch a (a.alternateRegion b entry) (a.alternateMarked b entry)
         ConsumePath.left (Or.inl rfl) entryA (fun j hj => Or.inr (Or.inl hj))

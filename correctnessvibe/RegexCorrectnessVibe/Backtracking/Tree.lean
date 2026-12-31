@@ -33,6 +33,46 @@ def first : Tree α → Option α
   | .done a => some a
   | .fork l r => l.first <|> r.first
 
+/-- Keep both branches, putting `l` first exactly when `leftFirst` is true. -/
+def choice (leftFirst : Bool) (l r : Tree α) : Tree α :=
+  if leftFirst then .fork l r else .fork r l
+
+theorem bind_choice (g : Bool) (l r : Tree α) (k : α → Tree β) :
+    (choice g l r).bind k = choice g (l.bind k) (r.bind k) := by
+  cases g <;> rfl
+
+theorem bind_assoc {γ : Type} (t : Tree α) (k : α → Tree β) (l : β → Tree γ) :
+    (t.bind k).bind l = t.bind (fun x => (k x).bind l) := by
+  induction t <;> simp [bind, *]
+
+theorem leaves_bind (t : Tree α) (k : α → Tree β) :
+    (t.bind k).leaves = t.leaves.flatMap (fun x => (k x).leaves) := by
+  induction t <;> simp [bind, leaves, List.flatMap_append, *]
+
+theorem mem_bind_iff {t : Tree α} {k : α → Tree β} {y : β} :
+    y ∈ (t.bind k).leaves ↔ ∃ x ∈ t.leaves, y ∈ (k x).leaves := by
+  rw [leaves_bind, List.mem_flatMap]
+
+theorem mem_bind_of {t : Tree α} {k : α → Tree β} {x : α} {y : β}
+    (hx : x ∈ t.leaves) (hy : y ∈ (k x).leaves) : y ∈ (t.bind k).leaves :=
+  mem_bind_iff.mpr ⟨x, hx, hy⟩
+
+theorem mem_choice_iff {g : Bool} {l r : Tree α} {x : α} :
+    x ∈ (choice g l r).leaves ↔ x ∈ l.leaves ∨ x ∈ r.leaves := by
+  cases g <;> simp [choice, leaves, or_comm]
+
+theorem leaves_bind_done (t : Tree α) (f : α → β) :
+    (t.bind fun x => .done (f x)).leaves = t.leaves.map f := by
+  induction t <;> simp [bind, leaves, *]
+
+theorem first_bind_done (t : Tree α) (f : α → β) :
+    (t.bind fun x => .done (f x)).first = t.first.map f := by
+  induction t with
+  | fail | done => rfl
+  | fork l r il ir =>
+    simp only [bind, first, il, ir]
+    cases l.first <;> rfl
+
 end Tree
 
 end Regex.NFA.Semantics.Backtracking
