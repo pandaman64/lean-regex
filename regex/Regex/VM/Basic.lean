@@ -67,8 +67,10 @@ def εClosure {s : String} (σ : Strategy s) (nfa : NFA) (wf : nfa.WellFormed) (
       match h : next with
       | ⟨states, updates⟩ =>
         let node := nfa[state]
-        let matched' := if node.isDone then matched <|> update else matched
+        -- Insert before the `isDone` branch. Since Lean 4.36.0 the compiler otherwise
+        -- emits a second `SparseSet.insert` and copies `dense` and `sparse` on every visit.
         let states' := states.insert state mem
+        let matched' := if node.isDone then matched <|> update else matched
         let updates' := if εClosure.writeUpdate node then updates.set state update else updates
         let stack'' := εClosure.pushNext σ nfa p node (wf.inBounds state state.isLt) update stack'
         have : states'.measure < states.measure := SparseSet.lt_measure_insert' mem
