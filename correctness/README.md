@@ -21,8 +21,10 @@ engines for every well-formed NFA and buffer length. `Regex.IsSearchRegex.captur
 relates public search to the Expr specification. `findAll_eq_ordered` and `captureAll_eq_ordered`
 compare entire arrays against the ordered iterator specification, including their order.
 
-The legacy soundness and completeness theorems follow from these equalities. For the older
-NFA path and capture-history theorems, import `RegexCorrectness.Legacy` explicitly.
+The existing soundness and completeness theorems follow from these equalities. The old NFA
+path and capture-history proofs have been removed. Endpoint completeness asserts that a
+successful leaf exists for each reachable endpoint, without requiring every capture history
+at that endpoint to occur in the ordered tree.
 The experimental `Regex.IsSearchRegex.Ordered` buffer soundness, completeness, and
 `searchNext_some` theorems now use their original names under `Regex.IsSearchRegex`.
 

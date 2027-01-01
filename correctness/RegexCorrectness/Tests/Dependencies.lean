@@ -1,5 +1,4 @@
 import Lean
-import RegexCorrectness.Legacy
 import RegexCorrectness.Ordered.Search.Correctness
 import RegexCorrectness.Ordered.Search.EngineCorrectness
 import RegexCorrectness.Ordered.Search.Iterator
@@ -52,17 +51,20 @@ private def pathNames : List Name :=
   [`Regex.NFA.Path, `Regex.NFA.captures_of_path_compile, `Regex.NFA.path_of_captures_compile]
 
 /-- Reject old Path dependencies and unexpected axioms. -/
-private def checkOrdered (roots : List Name) : CommandElabM Unit := do
+private def checkOrdered (roots : List Name) (forbidden : List Name := pathNames) :
+    CommandElabM Unit := do
   let env := (← getEnv).setExporting false
   for root in roots do
     if let some path ← findDependency env (fun name =>
-        pathNames.any (·.isPrefixOf (privateToUserName name))) [(root, [])] then
+        forbidden.any (·.isPrefixOf (privateToUserName name))) [(root, [])] then
       throwError "forbidden dependency: {formatPath path}"
     checkAxioms root
   logInfo m!"Checked {roots.length} declarations for Path dependencies and unexpected axioms"
 
--- Positive control: the old compiler theorem still mentions Path.
-run_cmd expectDependency ``Regex.NFA.captures_of_path_compile ``Regex.NFA.Path
+-- Positive control: the traversal can see the body of an imported theorem, not just its type.
+run_cmd
+  expectDependency ``Regex.IsSearchRegex.captureNextBuf_soundness'
+    ``Regex.Data.Expr.Ordered.searchBuffer_soundness
 
 run_cmd
   checkOrdered
@@ -99,9 +101,11 @@ run_cmd
 #guard_msgs in
 run_cmd checkOrdered [`Regex.MissingOrderedTest]
 
-/-- error: forbidden dependency: Regex.NFA.Path -/
+/-- error: forbidden dependency: Regex.IsSearchRegex.captureNextBuf_soundness' → Regex.Data.Expr.Ordered.searchBuffer_soundness -/
 #guard_msgs in
-run_cmd checkOrdered [``Regex.NFA.Path]
+run_cmd
+  checkOrdered [``Regex.IsSearchRegex.captureNextBuf_soundness']
+    [``Regex.Data.Expr.Ordered.searchBuffer_soundness]
 
 /-- error: unexpected axioms for sorryAx: sorryAx -/
 #guard_msgs in
