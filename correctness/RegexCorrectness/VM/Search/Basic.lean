@@ -1,8 +1,7 @@
 module
 
-import all RegexCorrectness.VM.Path
-import all RegexCorrectness.VM.EpsilonClosure
-import all RegexCorrectness.VM.CharStep
+import all Regex.Data.SparseSet.Basic
+import all Regex.VM.Basic
 
 open Regex.Data (SparseSet)
 open Regex (NFA)
@@ -43,7 +42,8 @@ theorem captureNext.go.induct' (σ : Strategy s) (nfa : NFA) (wf : nfa.WellForme
     (fun pos matched current next ne h₁ h₂ ih => by
       let stepped := eachStepChar σ nfa wf pos ne current next
       let expanded := εClosure σ nfa wf pos .none stepped.2 [(σ.empty, ⟨nfa.start, wf.start_lt⟩)]
-      rw [Option.isNone_iff_eq_none, Option.orElse_eq_none] at h₂
+      simp only [Option.isNone_iff_eq_none, Option.orElse_eq_orElse,
+        Option.orElse_eq_or, Option.or_eq_none_iff] at h₂
       exact ind_not_found pos matched current next ne h₂.2 h₂.1 ih)
     (fun pos matched current next ne h₁ h₂ ih => by
       let stepped := eachStepChar σ nfa wf pos ne current next

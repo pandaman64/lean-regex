@@ -7,24 +7,11 @@ open String (Pos)
 
 namespace RegexCorrectness.Spec
 
-/--
-The search problem regex engines intend to solve.
+/-- A capture derivation exists at or after `pos`.
 
-Intuitively, the problem is to find a substring that matches the regex (`e`) after the current position (`pos`).
-
-We are interested in the following two properties:
-
-* **Soundness**: when an engine returns a positive result, there must be a match in the later part of the string.
-  * Additionally, NFA engines must return the correct capture group buffers corresponding `groups`.
-* **Completeness**: when an engine returns a negative result, there must be no match in the later part of the string.
-  * By contraposition, if there is a match in the later part of the string, the engine must return a positive result.
-
-In other words, we prove that the regex engines are decision procedures of this search problem.
--/
-/-
-TODOs:
-* the third property is the uniqueness of the match.
-  In other words, the returned match must be the first one (and greedy/longest based on the chosen semantics)
+This proposition expresses existence, not priority. `Expr.Ordered.firstAtOrAfter` selects the
+first successful leaf at the earliest successful start. The engine and public search correctness
+theorems use that ordered result; their soundness and completeness corollaries use `SearchProblem`.
 -/
 @[expose]
 public def SearchProblem {s : String} (e : Expr) (pos : Pos s) : Prop :=

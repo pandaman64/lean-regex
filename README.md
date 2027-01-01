@@ -122,18 +122,22 @@ For more details, please check [the API reference](https://pandaman64.github.io/
 
 ## Formal Verification
 
-The library's correctness is formally verified through mathematical proofs in Lean 4. This ensures that:
+Both engines are proved in Lean to return the same result as ordered backtracking over the
+expression: they choose the earliest successful start, then the first successful leaf at that
+start. The proof preserves the capture slots of that result, including unset slots.
 
-1. **Soundness**: When the engine reports a match, it correctly follows the formal semantics of regular expressions
-2. **Completeness**: When the engine reports no match, there truly is no match according to the formal semantics
-3. **Capture Correctness**: Capture groups correctly identify the matched substrings
+1. **Soundness:** A returned match and its captures come from an `Expr.Captures` derivation.
+2. **Completeness:** If the engine reports no match, there is no `Expr.Captures` derivation starting at or after the requested position.
+3. **Search order:** The proofs cover leftmost-first search, including greedy and lazy branch order, and the complete arrays returned by `findAll` and `captureAll`.
+
+See the [correctness overview](correctness/README.md) for the theorem statements and build instructions.
 
 ### Scope of Formal Verification
 
 The formal proofs provide strong guarantees about the correctness of our regular expression engines. However, it is important to understand what these proofs cover and what they do not:
 
-1. **Correctness is Relative to the Specification.** Our proofs guarantee that the implementation correctly adheres to our formal specification of regular expression semantics, as defined in [Expr/Semantics/Captures.lean](https://github.com/pandaman64/lean-regex/blob/main/correctness/RegexCorrectness/Data/Expr/Semantics/Captures.lean). If our specification differs from expected behavior, our proofs would not detect this
-2. **Scope of Proven Properties.** We have focused on core matching properties such as the soundness and completeness. Not every function has been verified against every desirable property
+1. **Correctness is Relative to the Specification.** Our proofs guarantee that the implementation correctly adheres to our formal specification of regular expression semantics, which consists of [the declarative capture relation](correctness/RegexCorrectness/Data/Expr/Semantics/Captures.lean) and [the ordered expression tree](correctness/RegexCorrectness/Ordered/ExprTree/Basic.lean). If our specification differs from expected behavior, our proofs would not detect this
+2. **Scope of Proven Properties.** The proofs cover core matching and the search and iteration APIs listed above. They do not establish that the semantics agree with another regex library.
 3. **Stack Safety.** While the core search logic is stack-safe, some preprocessing components (parsers and NFA compilers) use non-tail recursion. For exceptionally complex regular expressions, this could lead to stack overflow. If you encounter this, please report it as an issue
 
 #### Usage of `native_decide`

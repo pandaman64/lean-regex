@@ -1,8 +1,10 @@
 module
 
-import all RegexCorrectness.VM.Search
+import all RegexCorrectness.VM.EpsilonClosure.Basic
+import all RegexCorrectness.VM.CharStep.Basic
+import all RegexCorrectness.VM.Search.Basic
 import all RegexCorrectness.Strategy.Materialize.Basic
-import RegexCorrectness.Strategy
+import RegexCorrectness.Strategy.Materialize.Lemmas
 
 open Regex.Data (SparseSet)
 open Regex (NFA)

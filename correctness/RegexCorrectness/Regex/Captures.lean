@@ -2,7 +2,7 @@ module
 
 import all Regex.Regex.Captures
 public import RegexCorrectness.Regex.Basic
-import RegexCorrectness.Strategy
+import RegexCorrectness.Strategy.Materialize.Lemmas
 
 open String (Pos PosPlusOne Slice)
 open Regex.Strategy (materializeRegexGroups)
