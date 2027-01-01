@@ -32,16 +32,10 @@ checkout to avoid compiling dependencies from source.
   lake build --wfail)
 ```
 
-### Experimental packages
+The correctness default build includes the ordered Expr and engine regressions,
+the legacy API call tests, and the proof dependency checks.
 
-For changes to the ordered matching proofs, fetch the Mathlib cache before
-building. The default build includes `PikeTest` and `ExprTreeTest`.
-
-```sh
-(cd correctnessvibe &&
-  lake exe cache get Mathlib.Data.DFinsupp.Defs Mathlib.Tactic &&
-  lake build --wfail)
-```
+### Experimental PikeVM
 
 For the flat PikeVM, run the benchmark driver's correctness check:
 

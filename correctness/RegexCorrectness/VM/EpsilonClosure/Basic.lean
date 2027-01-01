@@ -2,9 +2,7 @@ module
 
 import all Regex.Data.SparseSet
 import all Regex.NFA.Basic
-import all Regex.VM
-import all RegexCorrectness.VM.Path
-import Mathlib.Tactic.DepRewrite
+import all Regex.VM.Basic
 
 open Regex.Data (SparseSet Anchor Classes)
 open Regex (NFA)

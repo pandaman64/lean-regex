@@ -1,6 +1,9 @@
 module
 
 import RegexCorrectness.Data.String
+import all RegexCorrectness.VM.Path
+import all RegexCorrectness.VM.EpsilonClosure
+import all RegexCorrectness.VM.CharStep
 import all RegexCorrectness.VM.Search.Basic
 
 open Regex.Data (SparseSet)

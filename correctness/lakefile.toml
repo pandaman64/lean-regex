@@ -1,7 +1,7 @@
 name = "RegexCorrectness"
 version = "0.1.0"
 keywords = ["regex", "verification"]
-defaultTargets = ["RegexCorrectness"]
+defaultTargets = ["RegexCorrectness", "RegexCorrectnessTests"]
 
 [leanOptions]
 autoImplicit = false
@@ -22,3 +22,13 @@ path = "../regex"
 
 [[lean_lib]]
 name = "RegexCorrectness"
+
+[[lean_lib]]
+name = "RegexCorrectnessTests"
+roots = [
+  "RegexCorrectness.Tests.Pike",
+  "RegexCorrectness.Tests.ExprTree",
+  "RegexCorrectness.Tests.SearchAPI",
+  "RegexCorrectness.Tests.Dependencies",
+  "RegexCorrectness.Tests.Imports",
+]

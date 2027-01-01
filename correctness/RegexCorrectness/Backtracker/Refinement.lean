@@ -1,8 +1,9 @@
 module
 
-import all RegexCorrectness.Backtracker.Traversal
+import all Regex.Strategy
+import all RegexCorrectness.Backtracker.Basic
 import all RegexCorrectness.Strategy.Materialize.Basic
-import RegexCorrectness.Strategy
+import RegexCorrectness.Strategy.Materialize.Lemmas
 
 open Regex (NFA)
 open Regex.Data (BitMatrix BVPos)

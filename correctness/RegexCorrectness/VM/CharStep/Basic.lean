@@ -1,6 +1,7 @@
 module
 
-import all RegexCorrectness.VM.EpsilonClosure
+import all Regex.Data.SparseSet.Basic
+import all Regex.VM.Basic
 
 open Regex.Data (SparseSet)
 open Regex (NFA)
